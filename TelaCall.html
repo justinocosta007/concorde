@@ -173,7 +173,7 @@
   .embedImg{margin-top:6px}
   .embImgOnly{max-width:min(420px,100%);max-height:320px;border-radius:8px;cursor:zoom-in;display:block}
   #chatGame{font-size:13px;color:#b5bac1;font-weight:500;margin-left:6px}
-  .hsearch{display:flex;align-items:center;gap:6px;background:#121214;border-radius:6px;padding:0 8px;margin-left:6px;width:200px}
+  .hsearch{display:flex;align-items:center;gap:6px;background:#121214;border-radius:6px;padding:0 8px;margin-left:6px;width:240px}
   .hsearch input{border:0;background:transparent;padding:5px 0;font-size:13px;flex:1;min-width:0}
   .hsearch .ic{width:16px;height:16px;color:var(--muted)}
   .pcGame{margin-top:12px;background:#0006;border-radius:8px;padding:8px 10px}
@@ -213,6 +213,20 @@
   .hint{padding:6px 8px;font-size:13px;color:var(--muted)}
 
   .add{display:flex;gap:6px;padding:10px 8px 0}
+  .add[hidden]{display:none}
+  /* v38: visual do Discord novo */
+  #friendsPanel .scroll{padding-top:4px}
+  .daysep{display:flex;align-items:center;gap:8px;margin:18px 16px 6px;color:var(--muted);font-size:12px;font-weight:600}
+  .daysep::before,.daysep::after{content:'';flex:1;height:1px;background:var(--line)}
+  #btnMembers.shown{color:var(--text)}
+  .actCard{display:flex;align-items:center;gap:10px;margin:4px 8px;padding:8px 10px;background:var(--panel2);border-radius:8px;cursor:pointer;border:1px solid transparent}
+  .actCard:hover{border-color:var(--line);background:#2a2a2f}
+  .actCard .av{width:32px;height:32px;flex:none}
+  .actCard .acInfo{min-width:0;flex:1}
+  .actCard .acName{font-size:12px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .actCard .acTitle{font-size:13px;font-weight:700;color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .actCard .acSub{font-size:11px;color:var(--muted)}
+  .actCard.live .acTitle{color:#f23f43}
   .add input{flex:1}
   .composer .box{display:flex;align-items:flex-end;gap:4px;background:#222226;border-radius:8px;padding:0 6px}
   .composer .box textarea{background:transparent;padding:11px 6px;scrollbar-width:none;overflow-y:auto;min-height:44px}
@@ -833,6 +847,7 @@
         <button class="ib" id="btnFavs" title="Mensagens favoritas"><svg class="ic" viewBox="0 0 24 24"><path d="M6 2h12a1 1 0 0 1 1 1v19l-7-4.5L5 22V3a1 1 0 0 1 1-1z"/></svg></button>
         <button class="ib" id="dmCall" title="Iniciar chamada de voz" hidden><svg class="ic" viewBox="0 0 24 24"><path d="M6.6 10.8a15.1 15.1 0 0 0 6.6 6.6l2.2-2.2a1 1 0 0 1 1-.25c1.1.37 2.3.57 3.6.57a1 1 0 0 1 1 1V20a1 1 0 0 1-1 1A17 17 0 0 1 3 4a1 1 0 0 1 1-1h3.5a1 1 0 0 1 1 1c0 1.25.2 2.45.57 3.57a1 1 0 0 1-.25 1z"/></svg></button>
         <button class="ib" id="dmProfBtn" title="Mostrar perfil do usuário" hidden><svg class="ic" viewBox="0 0 24 24"><path d="M12 12a4.5 4.5 0 1 0 0-9 4.5 4.5 0 0 0 0 9zm0 2c-3 0-9 1.5-9 4.5V21h18v-2.5c0-3-6-4.5-9-4.5z"/></svg></button>
+        <button class="ib" id="btnMembers" title="Mostrar lista de membros"><svg class="ic" viewBox="0 0 24 24"><path d="M14.5 8a3.5 3.5 0 1 1-7 0 3.5 3.5 0 0 1 7 0zM11 13c-3.3 0-7 1.6-7 4v2h14v-2c0-2.4-3.7-4-7-4zm7.2-1.9a3 3 0 0 0 0-6 4.9 4.9 0 0 1 0 6zm1.6 2.6c1.3.8 2.2 1.9 2.2 3.3v2h2v-2c0-1.6-1.8-2.8-4.2-3.3z"/></svg></button>
         <div class="hsearch"><input id="msgFind" placeholder="Buscar" maxlength="60"><svg class="ic" viewBox="0 0 24 24"><path d="M15.5 14h-.8l-.3-.3A6.5 6.5 0 1 0 14 15.5l.3.3v.8l5 5 1.5-1.5zm-6 0a4.5 4.5 0 1 1 0-9 4.5 4.5 0 0 1 0 9z"/></svg></div>
       </div>
       <div id="msgs"></div>
@@ -889,13 +904,14 @@
 
   <!-- direita: amigos -->
   <aside id="friendsPanel">
-    <div class="brand">Amigos</div>
-    <div class="add">
+    <!-- v38: igual Discord, a lista de membros começa direto (adicionar amigo fica em Amigos › Adicionar amigo) -->
+    <div class="add" hidden>
       <input id="addCode" placeholder="@usuário ou código" maxlength="21">
       <button id="btnAdd" class="primary small">Adicionar</button>
     </div>
     <div class="scroll">
       <div id="reqBox" hidden><div class="sec">Pedidos de amizade</div><div id="requests"></div></div>
+      <div id="actBox" hidden><div class="sec" id="actTitle">Atividade</div><div id="actList"></div></div>
       <div class="sec" id="onTitle">Online — 0</div>
       <div id="friendsOn"></div>
       <div class="sec" id="offTitle">Offline — 0</div>
@@ -1135,7 +1151,7 @@
 
 <script>
 // aumente a cada atualização: os .exe dos amigos baixam sozinhos quando o número sobe
-const APP_VERSION = 37;
+const APP_VERSION = 38;
 const $ = id => document.getElementById(id);
 const PREFIX = 'telacall-v1-';
 const ICE = { iceServers: [
@@ -1918,10 +1934,33 @@ function renderFriends() {
     offline.push({ code, name, dot: '', extra, status: '' });
   }
 
+  // v38: "Atividade" no topo, igual Discord: quem está ao vivo ou jogando agora
+  const acts = [];
+  for (const x of people) {
+    const live = roomOfCode(x.code)?.live?.has(PREFIX + x.code) || (x.code === profile.code && screen && screenKind === 'screen');
+    const g = gameOf(x.code);
+    if (live) acts.push({ x, title: '🔴 Ao vivo', sub: roomOfCode(x.code)?.name || room?.name || 'na call', live: true });
+    else if (g) acts.push({ x, title: g.name, sub: g.since ? 'Jogando há ' + fmtElapsed(g.since) : 'Jogando agora' });
+  }
+  $('actBox').hidden = !acts.length;
+  $('actTitle').textContent = `Atividade — ${acts.length}`;
+  const al = $('actList'); al.innerHTML = '';
+  for (const a of acts) {
+    const card = el('div', 'actCard' + (a.live ? ' live' : ''));
+    const info = el('div', 'acInfo');
+    const nm = el('div', 'acName', nameOfCode(a.x.code) === a.x.code ? a.x.name : nameOfCode(a.x.code));
+    const c = topColor(a.x.code); if (c) nm.style.color = c;
+    info.append(nm, el('div', 'acTitle', a.title), el('div', 'acSub', a.sub));
+    card.append(avatar(a.x.name, undefined, a.x.code), info);
+    card.onclick = () => openProfile(a.x.code);
+    card.oncontextmenu = ev => memberMenu(a.x.code, ev);
+    al.appendChild(card);
+  }
+
   // separa por cargo, igual Discord (LIDER SUPREMO — 1, LIDERES 2 — 4...)
   const groups = new Map();
   for (const r of sortedRoles()) if (r.hoist) groups.set(r.id, { title: r.name, list: [] });
-  const rest = { title: 'Online', list: [] };
+  const rest = { title: 'Disponível', list: [] };
   for (const x of people) { const h = hoistRole(x.code); (h && groups.get(h.id) || rest).list.push(x); }
   const byName = (a, b) => a.name.localeCompare(b.name);
   for (const g of [...groups.values(), rest]) {
@@ -1929,7 +1968,7 @@ function renderFriends() {
     on.appendChild(el('div', 'sec', `${g.title} — ${g.list.length}`));
     g.list.sort(byName).forEach(x => on.appendChild(personRow(x)));
   }
-  if (!friends.length && people.length === 1) on.appendChild(el('div', 'hint', 'Nenhum amigo ainda. Digite o @usuário (ou o código) de um amigo acima e clique em Adicionar.'));
+  if (!friends.length && people.length === 1) on.appendChild(el('div', 'hint', 'Nenhum amigo ainda. Clique no Concorde (canto de cima à esquerda) › Amigos › Adicionar amigo e digite o @usuário de um amigo.'));
   offline.sort(byName).forEach(x => off.appendChild(personRow(x)));
   $('offTitle').textContent = `Offline — ${offline.length}`;
   $('offTitle').hidden = !offline.length;
@@ -3587,7 +3626,10 @@ function renderDms() {
   const dm = view.type === 'text' && isDm(view.id), fv = view.type === 'friends';
   $('dmProfile').hidden = !(dm && dmProfShown);
   $('activeNow').hidden = !fv;
-  $('friendsPanel').hidden = fv || (dm && dmProfShown);
+  $('friendsPanel').hidden = fv || (dm && dmProfShown) || (!dm && !!settings.hideMembers); // v38: botão de membros no topo
+  $('btnMembers').hidden = dm || fv;
+  $('btnMembers').classList.toggle('shown', !settings.hideMembers);
+  $('btnMembers').title = settings.hideMembers ? 'Mostrar lista de membros' : 'Esconder lista de membros';
   if (dm && dmProfShown) renderDmProfile(dmPeer(view.id));
   if (fv) renderActiveNow();
 }
@@ -3698,6 +3740,7 @@ $('msgFind').addEventListener('keydown', e => {
   const found = (msgs[view.id] || []).filter(m => fold(textOf(m) + ' ' + (m.file?.name || '') + ' ' + nameOfCode(m.from)).includes(q)).reverse().slice(0, 50);
   openMsgList({ stopPropagation() {}, currentTarget: $('msgFind') }, `🔎 ${found.length} resultado${found.length === 1 ? '' : 's'} pra "${$('msgFind').value.trim()}"`, found);
 });
+$('btnMembers').onclick = () => { settings.hideMembers = !settings.hideMembers; save('settings', settings); renderDms(); };
 $('dmProfBtn').onclick = () => { dmProfShown = !dmProfShown; save('dmProfShown', dmProfShown); renderDms(); };
 $('voiceBox').onclick = e => { if (!e.target.closest('button')) showView({ type: 'call' }); };
 
@@ -3738,6 +3781,7 @@ function renderMsgs(forceBottom) {
   $('dmProfBtn').hidden = !dm;
   $('dmProfBtn').style.color = dm && dmProfShown ? 'var(--text)' : '';
   $('msgInput').placeholder = dm ? `Conversar em @${otherName}` : `Conversar em #${ch?.name || ''}`;
+  $('msgFind').placeholder = dm ? 'Buscar' : `Buscar ${channels.server?.name || ''}`.trim();
   const box = $('msgs');
   const atBottom = box.scrollHeight - box.scrollTop - box.clientHeight < 80;
   const list = msgs[view.id] || [];
@@ -3757,12 +3801,19 @@ function renderMsgs(forceBottom) {
     box.appendChild(start);
     from = 0;
   }
-  for (let i = from; i < list.length; i++) if (!isBanned(list[i].from) && !hiddenUser(list[i].from)) box.appendChild(msgEl(list[i], list[i - 1]));
+  for (let i = from; i < list.length; i++) {
+    if (isBanned(list[i].from) || hiddenUser(list[i].from)) continue;
+    // v38: separador de dia, igual Discord ("8 de dezembro de 2026")
+    if (!list[i - 1] || dayKey(list[i - 1].ts) !== dayKey(list[i].ts)) box.appendChild(daySep(list[i].ts));
+    box.appendChild(msgEl(list[i], list[i - 1]));
+  }
   drawn = { ch: view.id, ids: list.map(m => m.id) };
   if (forceBottom || atBottom) box.scrollTop = box.scrollHeight;
 }
+const dayKey = ts => new Date(ts).toDateString();
+const daySep = ts => el('div', 'daysep', new Date(ts).toLocaleDateString('pt-BR', { day: 'numeric', month: 'long', year: 'numeric' }));
 function msgEl(m, prev) {
-  const grouped = prev && prev.from === m.from && m.ts - prev.ts < 5 * 60000;
+  const grouped = prev && prev.from === m.from && m.ts - prev.ts < 5 * 60000 && dayKey(prev.ts) === dayKey(m.ts);
   const mentionsMe = profile.user && new RegExp(`@${profile.user}\\b`).test(m.text || '');
   const row = el('div', 'msg' + (grouped && !m.reply ? ' cont' : '') + (mentionsMe ? ' mention' : ''));
   row.dataset.mid = m.id;
