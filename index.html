@@ -7,7 +7,7 @@
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect x='3' y='3' width='94' height='94' rx='29' fill='%235865f2'/%3E%3Cpath fill='white' transform='translate(50,51) rotate(45) scale(.88) translate(-50,-51)' d='M50,2L51.8,9L52.6,20L52.8,32C53.6,44,55.5,52,58.5,60C63,68,69.5,76,71,84L71.5,89L61.5,89L61.5,94L54.5,94L54.5,89L53,89L52,99L48,99L47,89L45.5,89L45.5,94L38.5,94L38.5,89L28.5,89L29,84C30.5,76,37,68,41.5,60C44.5,52,46.4,44,47.2,32L47.4,20L48.2,9Z'/%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-<script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js" integrity="sha384-nlUQ8ZqCbvStErob+biJNzSgltf6urV3VGqhfIfzhmg9RXmpeRm76ELw0pYnKlTR" crossorigin="anonymous"></script>
 <style>
   :root{
     /* cores do tema escuro novo do Discord */
@@ -515,6 +515,11 @@
   #ring .row{display:flex;gap:10px}
   #toast{position:fixed;bottom:80px;left:50%;transform:translateX(-50%);background:#111;padding:9px 16px;border-radius:8px;opacity:0;transition:opacity .2s;pointer-events:none;z-index:20;max-width:90vw;text-align:center}
   #toast.show{opacity:1}
+  #liveBadge{position:fixed;top:8px;left:50%;transform:translateX(-50%);z-index:30;display:flex;align-items:center;gap:8px;background:#da373c;color:#fff;font-size:13px;font-weight:600;padding:5px 6px 5px 12px;border-radius:20px;box-shadow:0 2px 10px #0008}
+  #liveBadge[hidden]{display:none}
+  #liveBadge .lbDot{width:8px;height:8px;border-radius:50%;background:#fff;animation:lbPulse 1.4s infinite}
+  #liveBadge button{background:#fff;color:#da373c;border:0;border-radius:14px;padding:3px 10px;font-weight:700;cursor:pointer}
+  @keyframes lbPulse{50%{opacity:.3}}
 
   .modal{position:fixed;inset:0;background:#000b;display:grid;place-items:center;z-index:17;padding:16px}
   .modal .card{max-height:92vh;overflow-y:auto}
@@ -1090,6 +1095,7 @@
           <option value="res">Resolução fixa: a que você escolheu, sempre (cai um pouco o fps)</option>
           <option value="fps">FPS liso: segura o fps (a resolução varia, pode ficar borrada)</option></select></div>
         <div class="tog"><div><b>Mostrar prévias da transmissão</b><div class="tip">Permite que os outros vejam uma prévia (fotinho atualizada) da sua transmissão antes de entrarem nela.</div></div><input type="checkbox" class="tsw" id="sLivePrev"></div>
+        <div class="tog"><div><b>Prévia também pra amigos fora da call</b><div class="tip">Manda a fotinho da sua tela (a cada 10 s) pra todos os amigos online, mesmo quem não está na call. Desligado = só quem está na mesma call vê.</div></div><input type="checkbox" class="tsw" id="sPrevOut"></div>
         <div class="tog"><div><b>Mostrar configurações avançadas da transmissão</b><div class="tip">Atenuação da transmissão, intensidade da atenuação e mais</div></div><button class="ib advBtn" id="sAdvBtn">⌄</button></div>
         <div id="sAdv" hidden>
           <div class="tog"><div><b>Atenuação da transmissão</b><div class="tip">Abaixa o som da live que você está assistindo enquanto alguém da call fala, pra ouvir todo mundo.</div></div><input type="checkbox" class="tsw" id="sDuck"></div>
@@ -1124,10 +1130,12 @@
 </div>
 <div id="updBar" hidden><span id="updText"></span><button id="updBtn" class="green"></button><button id="updLater" class="ib">✕</button></div>
 <div id="toast"></div>
+<!-- v37: aviso fixo enquanto transmite (o aviso do Edge fica escondido, então este não pode sumir) -->
+<div id="liveBadge" hidden><span class="lbDot"></span><span id="lbText">Você está ao vivo</span><button id="lbStop">Parar</button></div>
 
 <script>
 // aumente a cada atualização: os .exe dos amigos baixam sozinhos quando o número sobe
-const APP_VERSION = 36;
+const APP_VERSION = 37;
 const $ = id => document.getElementById(id);
 const PREFIX = 'telacall-v1-';
 const ICE = { iceServers: [
@@ -1307,8 +1315,9 @@ function toast(t, ms = 3000) {
   clearTimeout(toastTimer); toastTimer = setTimeout(() => el.classList.remove('show'), ms);
 }
 function randomCode(n = 6) {
+  // v37: sorteio seguro do navegador (32 letras: cada byte % 32 é uniforme)
   const c = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; let s = '';
-  for (let i = 0; i < n; i++) s += c[Math.floor(Math.random() * c.length)];
+  for (const b of crypto.getRandomValues(new Uint8Array(n))) s += c[b % 32];
   return s;
 }
 function color(name) {
@@ -1590,11 +1599,24 @@ function startPeer() {
     const kind = conn.metadata?.kind;
     if (kind === 'friend') setupFriendConn(conn);
     else if (kind === 'vault') answerVault(conn);
-    else if (kind === 'call' && room && conn.metadata.room === room.id && !isBanned(codeOf(conn.peer))) setupCallData(conn);
-    else conn.on('open', () => conn.close());
+    else if (kind === 'call' && room && conn.metadata.room === room.id && codeOf(conn.peer) && !isBanned(codeOf(conn.peer))) {
+      // v37: só entra na call quem o servidor conhece (amigo, membro, alguém apresentado por quem já está na call)
+      if (callTrust(codeOf(conn.peer))) setupCallData(conn); else holdCall(conn);
+    }
+    else { try { conn.close(); } catch {} } // v37: recusa na hora, antes de trocar endereços (não expõe o IP pra estranho)
   });
   peer.on('call', call => {
     if (!room) { call.close(); return; }
+    // v37: voz e tela só com quem já está na call (conexão de dados aceita). Antes, qualquer um que soubesse o
+    // código ligava e recebia o microfone. A ligação pode chegar um pouco antes da conexão de dados: espera até 8 s.
+    if (!members.get(call.peer)?.data) {
+      const t0 = Date.now();
+      const iv = setInterval(() => {
+        if (members.get(call.peer)?.data && room) { clearInterval(iv); p.emit('call', call); }
+        else if (!room || Date.now() - t0 > 8000) { clearInterval(iv); try { call.close(); } catch {} }
+      }, 300);
+      return;
+    }
     const m = getMember(call.peer);
     if (call.metadata?.type === 'screen') {
       // usa o bitrate de quem transmite, que vem junto no pedido
@@ -1703,7 +1725,9 @@ function cleanRoom(r) {
 // relay do líder do servidor: chega de um amigo e passa adiante pros outros (só vale o que o líder configurou)
 function takeRelay(c, from) {
   c = cleanRelay(c); if (!c) return;
-  if (from !== OWNER && c.by !== OWNER) return;
+  // v37: só vale vindo direto do líder. Antes bastava o campo "by" dizer que era dele, e qualquer amigo
+  // conseguia trocar o relay de todo mundo por um servidor dele.
+  if (from !== OWNER || c.by !== OWNER) return;
   if (relayCfg && c.at <= relayCfg.at) return;
   saveRelay(c); shareRelay(from);
 }
@@ -4168,14 +4192,28 @@ const sendGateCfg = () => gateNode?.port.postMessage(gateCfg());
 const RNN_CDN = 'https://cdn.jsdelivr.net/npm/@sapphi-red/web-noise-suppressor@0.4.1/dist/';
 const aiNsOn = () => settings.inProf !== 'studio' && settings.aiNs !== false && voiceOpts().ns;
 let rnnBin = null, aiNsActive = false;
+// SHA-256 de cada arquivo da versão 0.4.1 (conferidos em 13/12/2026)
+const RNN_SHA = {
+  'rnnoise/workletProcessor.js': 'Hgb6y7PXRZuJdpqkJHzUtxJj5mYuTaDFR2Pzvwb1iTs=',
+  'rnnoise.wasm': 'i2Ciq4j9ri0an5QCSdDrBy8ouo55b3MENHtOB4OciFM=',
+  'rnnoise_simd.wasm': 'N4/RfClNsV7k6Bi6XvByJCohyK10RbSD9/RtfcTywlM=',
+};
+async function rnnFetch(f) {
+  const r = await fetch(RNN_CDN + f);
+  if (!r.ok) throw new Error('rnnoise ' + r.status);
+  const b = await r.arrayBuffer();
+  if (b64(await crypto.subtle.digest('SHA-256', b)) !== RNN_SHA[f]) throw new Error('rnnoise: arquivo diferente do conferido');
+  return b;
+}
 async function rnnoiseNode(ctx) {
   if (ctx.sampleRate !== 48000) throw new Error('precisa de 48kHz');
-  ctx._rnn = ctx._rnn || ctx.audioWorklet.addModule(RNN_CDN + 'rnnoise/workletProcessor.js').catch(e => { ctx._rnn = null; throw e; });
+  // v37: o código vem de fora (jsdelivr): só roda se for exatamente o arquivo conferido (senão fica a supressão do navegador)
+  ctx._rnn = ctx._rnn || rnnFetch('rnnoise/workletProcessor.js')
+    .then(b => ctx.audioWorklet.addModule(URL.createObjectURL(new Blob([b], { type: 'text/javascript' }))))
+    .catch(e => { ctx._rnn = null; throw e; });
   rnnBin = rnnBin || (async () => {
     const simd = WebAssembly.validate(new Uint8Array([0, 97, 115, 109, 1, 0, 0, 0, 1, 5, 1, 96, 0, 1, 123, 3, 2, 1, 0, 10, 10, 1, 8, 0, 65, 0, 253, 15, 253, 98, 11]));
-    const r = await fetch(RNN_CDN + (simd ? 'rnnoise_simd.wasm' : 'rnnoise.wasm'));
-    if (!r.ok) throw new Error('rnnoise ' + r.status);
-    return r.arrayBuffer();
+    return rnnFetch(simd ? 'rnnoise_simd.wasm' : 'rnnoise.wasm');
   })().catch(e => { rnnBin = null; throw e; });
   const [bin] = await Promise.all([rnnBin, ctx._rnn]);
   return new AudioWorkletNode(ctx, '@sapphi-red/web-noise-suppressor/rnnoise', { processorOptions: { maxChannels: 1, wasmBinary: bin } });
@@ -4208,6 +4246,12 @@ async function getMic() {
     const raw = await getMicRaw();
     const s = await processMic(raw);
     s.getAudioTracks().forEach(t => { t.enabled = !micMuted; t.contentHint = 'speech'; });
+    // v37: o fone/microfone saiu no meio da call (USB, Bluetooth): pega outro sozinho em vez de ficar mudo sem aviso
+    raw.getAudioTracks().forEach(t => t.addEventListener('ended', () => {
+      if (mic !== s || !room) return;
+      toast('🎤 O microfone foi desconectado. Trocando pelo padrão do Windows...', 4000);
+      setTimeout(() => { if (mic === s && room) applyMicSettings().catch(() => {}); }, 800);
+    }));
     return s;
   } catch {
     toast('Microfone não liberado — você vai só ouvir/assistir.');
@@ -4279,10 +4323,31 @@ function recallAudio(m) {
   if (a) attachAudio(a, true);
 }
 
+// v37: quem pode entrar na call comigo: amigo, alguém que já apareceu no servidor (perfil, presença, lista de
+// membros) ou alguém que um membro da call apresentou. Um estranho que só sabe o código fica de fora.
+const introduced = new Map(); // código -> quando foi apresentado
+function callTrust(code) {
+  if (!code || isBanned(code) || prefOf(code).blocked) return false;
+  const intro = introduced.get(code);
+  return isFriend(code) || !!profOf(code) || !!known[code] || presence.has(code) || (!!intro && Date.now() - intro < 10 * 60000);
+}
+// pedido de entrar na call de alguém que eu ainda não conheço: segura até 8 s esperando um membro apresentar
+function holdCall(conn) {
+  const code = codeOf(conn.peer), rid = conn.metadata?.room, t0 = Date.now(), early = [];
+  conn.on('data', d => { if (conn._held) early.push(d); });
+  conn._held = true;
+  const iv = setInterval(() => {
+    if (!room || room.id !== rid || Date.now() - t0 > 8000 || isBanned(code)) { clearInterval(iv); try { conn.close(); } catch {} return; }
+    if (!callTrust(code)) return;
+    clearInterval(iv); conn._held = false;
+    setupCallData(conn);
+    for (const d of early) onCallData(conn.peer, d); // o "oi" que chegou enquanto esperava
+  }, 400);
+}
 function setupCallData(conn) {
   const m = getMember(conn.peer);
   m.data = conn;
-  conn.on('open', () => {
+  const onOpen = () => {
     conn.send({ t: 'hello', name: profile.name, user: profile.user, muted: micMuted, since: room?.since });
     // qualquer membro apresenta os outros: dá pra entrar pela call mesmo se quem criou saiu
     conn.send({ t: 'peers', list: [...members.keys()].filter(k => k !== conn.peer) });
@@ -4290,7 +4355,8 @@ function setupCallData(conn) {
     if (screen) screenKind === 'cam' ? sendScreen(conn.peer) : conn.send({ t: 'live', on: true });
     if (screen && screenKind === 'screen') setTimeout(() => sendLivePreview(conn.peer), 1500);
     setTimeout(() => dedupeCallData(conn.peer), 3000);
-  });
+  };
+  if (conn.open) onOpen(); else conn.on('open', onOpen); // a conexão segurada (holdCall) pode já estar aberta
   conn.on('data', msg => onCallData(conn.peer, msg));
   // se chegou uma conexão repetida, fechar a antiga não pode tirar a pessoa da call
   conn.on('close', () => {
@@ -4321,10 +4387,19 @@ function onCallData(id, msg) {
     const isNew = !m.greeted; m.greeted = true;
     m.name = cleanName(msg.name); m.muted = !!msg.muted; m.user = cleanUser(msg.user);
     adoptSince(msg.since);
-    if (isNew) { if (!prefOf(codeOf(id)).sfx) SND.join(); toast(`${m.name} entrou na call`); logEvent(m.name + ' (' + (m.user ? '@' + m.user : handleOf(codeOf(id))) + ')', 'entrou na call'); sendStatus(); }
+    if (isNew) {
+      if (!prefOf(codeOf(id)).sfx) SND.join(); toast(`${m.name} entrou na call`); logEvent(m.name + ' (' + (m.user ? '@' + m.user : handleOf(codeOf(id))) + ')', 'entrou na call'); sendStatus();
+      // v37: apresenta quem chegou pros outros da call (assim eles aceitam a ligação dele mesmo sem conhecer)
+      for (const o of members.values()) if (o !== m && o.data?.open && o.greeted) o.data.send({ t: 'vouch', list: [id] });
+    }
     renderMembers(); relabel(id);
   } else if (msg.t === 'peers' && Array.isArray(msg.list)) {
-    msg.list.forEach(x => connectTo(x));
+    // quem já está na call me apresentou os outros: posso confiar neles pra essa call
+    const list = msg.list.slice(0, 25).filter(x => codeOf(x));
+    for (const x of list) introduced.set(codeOf(x), Date.now());
+    list.forEach(x => connectTo(x));
+  } else if (msg.t === 'vouch' && Array.isArray(msg.list) && m.greeted) {
+    for (const x of msg.list.slice(0, 25)) if (codeOf(x)) introduced.set(codeOf(x), Date.now());
   } else if (msg.t === 'mute') {
     m.muted = !!msg.muted; renderMembers();
   } else if (msg.t === 'screen-stop') {
@@ -4359,7 +4434,8 @@ function onCallData(id, msg) {
     else if (!m.watching && screenKind === 'screen') { try { m.screenOut?.close(); } catch {} m.screenOut = null; }
     renderMembers();
   } else if (msg.t === 'mod') {
-    onMod(msg, null);
+    // v37: pela call, o pedido vem direto de quem mandou (sendMod): só vale se "by" for mesmo essa pessoa
+    if (msg.by === codeOf(id)) onMod(msg, null);
   }
 }
 
@@ -4372,6 +4448,7 @@ function dropMember(id, silent) {
   members.delete(id);
   try { m.audio?.close(); m.screenOut?.close(); m.screenIn?.close(); m.data?.close(); } catch {}
   m.audioEl?.remove(); dropBoost(m);
+  try { m.meterSrc?.disconnect(); } catch {}
   hideScreen(id);
   // quem nunca chegou a conectar (offline, sem caminho) sai sem o aviso de "saiu da call"
   if (!silent) { if (m.name && m.greeted) { if (!prefOf(codeOf(id)).sfx) SND.leave(); toast(`${m.name} saiu da call`); logEvent(m.name, 'saiu da call'); } sendStatus(); }
@@ -4440,8 +4517,11 @@ function attachAudio(call, mine) {
 function watchSpeaking(target, stream) {
   try {
     actx = actx || newCtx();
+    // v37: solta o medidor anterior (cada reconexão da voz criava outro e o antigo ficava ligado pra sempre)
+    try { target.meterSrc?.disconnect(); } catch {}
     const an = actx.createAnalyser(); an.fftSize = 512;
-    actx.createMediaStreamSource(stream).connect(an);
+    target.meterSrc = actx.createMediaStreamSource(stream);
+    target.meterSrc.connect(an);
     target.analyser = an;
   } catch {}
 }
@@ -4577,7 +4657,13 @@ function applyVoiceVol(m) {
   if (v > 1.001 && src && actx) {
     if (!m.boost || m.boostOf !== src) {
       dropBoost(m);
-      try { m.boost = actx.createGain(); m.boostSrc = actx.createMediaStreamSource(src); m.boostSrc.connect(m.boost).connect(actx.destination); m.boostOf = src; }
+      try {
+        m.boost = actx.createGain(); m.boostSrc = actx.createMediaStreamSource(src);
+        // v37: limitador depois do amplificador: voz alta em 200% não estoura nem distorce o fone
+        m.limit = actx.createDynamicsCompressor();
+        m.limit.threshold.value = -3; m.limit.knee.value = 0; m.limit.ratio.value = 20; m.limit.attack.value = 0.002; m.limit.release.value = 0.1;
+        m.boostSrc.connect(m.boost).connect(m.limit).connect(actx.destination); m.boostOf = src;
+      }
       catch { dropBoost(m); }
       if (settings.outId && actx.setSinkId && actx.sinkId !== settings.outId) actx.setSinkId(settings.outId).catch(() => {});
     }
@@ -4587,8 +4673,8 @@ function applyVoiceVol(m) {
   m.audioEl.volume = Math.min(1, v); m.audioEl.muted = off;
 }
 function dropBoost(m) {
-  try { m.boostSrc?.disconnect(); m.boost?.disconnect(); } catch {}
-  m.boost = m.boostSrc = m.boostOf = null;
+  try { m.boostSrc?.disconnect(); m.boost?.disconnect(); m.limit?.disconnect(); } catch {}
+  m.boost = m.boostSrc = m.boostOf = m.limit = null;
 }
 function applyOutVol() {
   for (const m of members.values()) applyVoiceVol(m);
@@ -4749,7 +4835,7 @@ function paintSettings() {
   $('sQuality').value = $('quality').value; $('sShareAudio').checked = $('shareAudio').checked; $('sCutOwn').checked = settings.cutOwn;
   $('sPrio').value = livePrio();
   $('sndVol').value = settings.sndVol; $('optGame').checked = settings.showGame !== false;
-  $('sLivePrev').checked = settings.livePreview; $('sDuck').checked = settings.duck; $('sDuckAmt').value = settings.duckAmt;
+  $('sLivePrev').checked = settings.livePreview; $('sPrevOut').checked = !!settings.prevOut; $('sDuck').checked = settings.duck; $('sDuckAmt').value = settings.duckAmt;
   // um interruptor por som, com "Prévia do som" (igual Discord)
   const sl = $('sndList'); sl.innerHTML = '';
   for (const [k, [label]] of Object.entries(SOUNDS)) {
@@ -4830,6 +4916,7 @@ $('liPrio').onchange = () => setLivePrio($('liPrio').value);
 $('sCutOwn').onchange = () => { settings.cutOwn = $('sCutOwn').checked; save('settings', settings); if (screen && screenKind === 'screen') toast('Vale a partir da próxima vez que você compartilhar a tela.'); };
 $('sShareAudio').onchange = () => { $('shareAudio').checked = $('sShareAudio').checked; $('shareAudio').onchange(); updateButtons(); };
 $('sLivePrev').onchange = () => { settings.livePreview = $('sLivePrev').checked; save('settings', settings); };
+$('sPrevOut').onchange = () => { settings.prevOut = $('sPrevOut').checked; save('settings', settings); };
 $('sDuck').onchange = () => { settings.duck = $('sDuck').checked; save('settings', settings); };
 $('sDuckAmt').oninput = () => { settings.duckAmt = +$('sDuckAmt').value; save('settings', settings); };
 $('sAdvBtn').onclick = () => { const b = $('sAdv'); b.hidden = !b.hidden; $('sAdvBtn').textContent = b.hidden ? '⌄' : '⌃'; };
@@ -4929,8 +5016,8 @@ function sendLivePreview(onlyId) {
   c.getContext('2d').drawImage(v, 0, 0, c.width, c.height);
   const img = c.toDataURL('image/jpeg', 0.6);
   for (const m of members.values()) if (m.data?.open && !m.watching && (!onlyId || m.id === onlyId)) m.data.send({ t: 'preview', img });
-  // amigos fora da call também veem a prévia (no cartão ao clicar no nome)
-  if (!onlyId) for (const o of online.values()) if (o.theyAdded && o.conn.open) o.conn.send({ t: 'livepreview', img });
+  // amigos fora da call também veem a prévia (no cartão ao clicar no nome). v37: só se a pessoa ligou isso
+  if (!onlyId && settings.prevOut) for (const o of online.values()) if (o.theyAdded && o.conn.open) o.conn.send({ t: 'livepreview', img });
 }
 setInterval(sendLivePreview, 10000);
 // clicou no AO VIVO na lista de canais
@@ -5133,6 +5220,7 @@ function stopShare() {
   updateButtons(); if (room) renderMembers();
 }
 $('btnShare').onclick = () => screen ? stopShare() : startShare();
+$('lbStop').onclick = () => stopShare();
 
 { // cada um escolhe a qualidade (não tem mais "Automático": quem estava nele vai pro Full HD 60)
   const q = load('quality', '1080p60'); $('quality').value = QUALITY[q] ? q : '1080p60'; }
@@ -5484,6 +5572,8 @@ function updateButtons() {
   $('btnShare').classList.toggle('green', !!screen);
   $('btnShare').classList.toggle('primary', !screen);
   $('btnLiveInfo').hidden = !screen;
+  $('liveBadge').hidden = !screen;
+  if (screen) $('lbText').textContent = screenKind === 'cam' ? 'Sua câmera está ligada' : 'Você está transmitindo a tela';
   if (!screen && !$('liveInfoModal').hidden) closeLiveInfo();
   // painel de baixo
   $('vbCam').classList.toggle('on', !!screen && screenKind === 'cam');
