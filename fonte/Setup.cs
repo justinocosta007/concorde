@@ -81,7 +81,7 @@ static class Setup
     {
         try
         {
-            CloseRunning();
+            if (!CloseRunning()) return "O Concorde ainda está aberto. Feche a janela dele e rode o instalador de novo.";
             Directory.CreateDirectory(Dir);
             // o instalador é o próprio Concorde.exe: copia a si mesmo
             if (!string.Equals(Path.GetFullPath(Application.ExecutablePath), Path.GetFullPath(Exe), StringComparison.OrdinalIgnoreCase))
@@ -209,7 +209,7 @@ static class Setup
     // fecha o Concorde aberto antes de trocar o arquivo.
     // A janela fecha "com calma" (igual clicar no X) pro navegador terminar de gravar amigos e mensagens;
     // fechar à força no meio da gravação pode apagar os dados.
-    static void CloseRunning()
+    static bool CloseRunning()
     {
         string data = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), @"TelaCall\Navegador");
         var browsers = new System.Collections.Generic.List<Process>();
@@ -225,11 +225,25 @@ static class Setup
         }
         catch { }
         foreach (var b in browsers) try { if (b.MainWindowHandle != IntPtr.Zero) b.CloseMainWindow(); } catch { }
-        var until = DateTime.Now.AddSeconds(8);
-        while (DateTime.Now < until && browsers.Exists(b => { try { return !b.HasExited; } catch { return false; } })) Thread.Sleep(250);
-        foreach (var b in browsers) try { if (!b.HasExited) b.Kill(); } catch { }   // só se não fechou sozinho
+        // launcher 16: espera até 30 s e, se ainda estiver aberto, PERGUNTA (antes matava depois de 8 s: uma call ou
+        // a gravação dos dados podia ser cortada no meio). Nunca fecha à força.
+        if (!WaitClosed(browsers)) return false;
         int self = Process.GetCurrentProcess().Id;
         foreach (var p in Process.GetProcessesByName("Concorde")) { if (p.Id == self) continue; try { p.Kill(); p.WaitForExit(3000); } catch { } } // o Concorde.exe em si não guarda dados
         Thread.Sleep(800);
+        return true;
+    }
+    static bool WaitClosed(System.Collections.Generic.List<Process> browsers)
+    {
+        Func<bool> open = () => browsers.Exists(b => { try { return !b.HasExited; } catch { return false; } });
+        while (true)
+        {
+            var until = DateTime.Now.AddSeconds(30);
+            while (DateTime.Now < until && open()) Thread.Sleep(250);
+            if (!open()) return true;
+            if (MessageBox.Show("O Concorde ainda está aberto (talvez numa call).\n\nFeche a janela do Concorde e clique em Tentar novamente.",
+                    "Concorde", MessageBoxButtons.RetryCancel, MessageBoxIcon.Warning) != DialogResult.Retry) return false;
+            foreach (var b in browsers) try { if (!b.HasExited && b.MainWindowHandle != IntPtr.Zero) b.CloseMainWindow(); } catch { }
+        }
     }
 }

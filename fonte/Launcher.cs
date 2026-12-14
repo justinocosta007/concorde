@@ -78,6 +78,74 @@ static class Program
         }
         catch { }
     }
+    // ---------- launcher 16: proteção extra da conta ----------
+    static readonly string[] HistDirs = { "historico", "geracoes", "guardadas" };
+    // código da conta (o "code" de dentro do "tc-me"), ou null se a cópia não tiver
+    static string CodeOf(string json)
+    {
+        int i = json.IndexOf("\"tc-me\":\""); if (i < 0) return null;
+        int end = json.IndexOf("}\"", i); if (end < 0) end = json.Length;
+        var m = Regex.Match(json.Substring(i, end - i), "\\\\\"code\\\\\":\\\\\"([A-Z0-9]{6})\\\\\"");
+        return m.Success ? m.Groups[1].Value : null;
+    }
+    static DateTime shrinkSince = DateTime.MinValue;
+    // a cópia nova perdeu mais da metade do que a guardada tinha (mesma conta)? segura por 1 h; depois aceita e guarda a grande
+    static string ShrinkCheck(string file, string json)
+    {
+        try
+        {
+            if (!File.Exists(file)) return null;
+            string old = File.ReadAllText(file, Encoding.UTF8);
+            if (CodeOf(old) != CodeOf(json) || json.Length >= old.Length / 2) { shrinkSince = DateTime.MinValue; return null; }
+            if (shrinkSince == DateTime.MinValue) shrinkSince = DateTime.Now;
+            if ((DateTime.Now - shrinkSince).TotalMinutes < 60) return "nova " + json.Length + " bytes, guardada " + old.Length + " bytes";
+            SafeWrite(Path.Combine(DataRoot, "guardadas", "conta-" + DateTime.Now.ToString("yyyyMMdd-HHmmss") + ".json"), old);
+            Log("backup menor aceito depois de 1 h; a cópia grande ficou em guardadas\\");
+            shrinkSince = DateTime.MinValue;
+            return null;
+        }
+        catch (Exception e) { Log("ShrinkCheck: " + e.Message); return null; }
+    }
+    // uma cópia a cada 30 min em geracoes\ (guarda as 12 últimas = 6 horas), além da cópia por dia
+    static void Generation(string file, bool force = false)
+    {
+        try
+        {
+            if (!File.Exists(file)) return;
+            string dir = Path.Combine(DataRoot, "geracoes");
+            Directory.CreateDirectory(dir);
+            var list = Directory.GetFiles(dir, "conta-*.json"); Array.Sort(list);
+            if (!force && list.Length > 0 && (DateTime.Now - File.GetLastWriteTime(list[list.Length - 1])).TotalMinutes < 30) return;
+            SafeWrite(Path.Combine(dir, "conta-" + DateTime.Now.ToString(force ? "yyyyMMdd-HHmmss" : "yyyyMMdd-HHmm") + ".json"), File.ReadAllText(file, Encoding.UTF8));
+            list = Directory.GetFiles(dir, "conta-*.json"); Array.Sort(list);
+            for (int i = 0; i < list.Length - 12; i++) try { File.Delete(list[i]); } catch { }
+        }
+        catch (Exception e) { Log("Generation: " + e.Message); }
+    }
+    // registro do que deu errado (sem mensagens nem senhas), pra entender problema de quem não consegue conectar/atualizar
+    static readonly object logLock = new object();
+    public static void Log(string s)
+    {
+        try
+        {
+            lock (logLock)
+            {
+                Directory.CreateDirectory(DataRoot);
+                string f = Path.Combine(DataRoot, "log.txt");
+                if (File.Exists(f) && new FileInfo(f).Length > 256 * 1024) File.Copy(f, Path.Combine(DataRoot, "log.anterior.txt"), true);
+                if (File.Exists(f) && new FileInfo(f).Length > 256 * 1024) File.Delete(f);
+                File.AppendAllText(f, DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss") + "  " + s + "\r\n", Encoding.UTF8);
+            }
+        }
+        catch { }
+    }
+    // página do app inteira? (versão lida e o arquivo termina em </html>; um arquivo cortado ao meio não passa)
+    static bool ValidPage(byte[] b)
+    {
+        if (b == null || b.Length < 100000 || ParseVersion(b) <= 0) return false;
+        string tail = Encoding.UTF8.GetString(b, b.Length - 200, 200);
+        return tail.IndexOf("</html>", StringComparison.OrdinalIgnoreCase) >= 0;
+    }
     static string Newest(string a, string b)
     {
         bool ea = File.Exists(a), eb = File.Exists(b);
@@ -193,10 +261,12 @@ static class Program
             {
                 byte[] c = File.ReadAllBytes(CachePath);
                 int cv = ParseVersion(c);
-                if (cv > servedVersion) { html = c; servedVersion = cv; }
+                // launcher 16: arquivo cortado (PC desligou gravando) não é usado; a versão de dentro do .exe abre e baixa de novo
+                if (cv > servedVersion && ValidPage(c)) { html = c; servedVersion = cv; }
+                else if (cv > servedVersion) Log("app.html incompleto (v" + cv + "): ignorado");
             }
         }
-        catch { }
+        catch (Exception e) { Log("LoadHtml: " + e.Message); }
     }
     static byte[] FetchBytes(string url, int timeoutMs)
     {
@@ -241,11 +311,16 @@ static class Program
                     byte[] exe = FetchBytes(Config.UpdateUrl + Uri.EscapeDataString(exeName) + bust, 60000);
                     if (exe.Length > 50000 && exe[0] == 'M' && exe[1] == 'Z')
                     {
-                        // um .exe em uso não pode ser sobrescrito, mas pode ser renomeado
-                        string me = Application.ExecutablePath, old = me + ".old";
+                        // launcher 16: grava o novo inteiro do lado (.novo) e só então troca. Antes renomeava o atual e gravava
+                        // por cima: se a gravação falhasse (antivírus, disco cheio), o Concorde.exe sumia.
+                        string me = Application.ExecutablePath, old = me + ".old", novo = me + ".novo";
+                        File.WriteAllBytes(novo, exe);
+                        if (new FileInfo(novo).Length != exe.Length) throw new IOException("o .exe novo não gravou inteiro");
                         try { File.Delete(old); } catch { }
                         File.Move(me, old);
-                        File.WriteAllBytes(me, exe);
+                        try { File.Move(novo, me); }
+                        catch (Exception e) { File.Move(old, me); throw new IOException("troca do .exe desfeita: " + e.Message); }
+                        Log("exe atualizado: launcher " + Config.LauncherVersion + " -> " + lver);
                         exeReplaced = true;
                         return 2;
                     }
@@ -253,26 +328,36 @@ static class Program
                 if (ver > servedVersion)
                 {
                     byte[] page = FetchBytes(Config.UpdateUrl + "index.html" + bust, 30000);
-                    if (ParseVersion(page) == ver)
+                    if (ParseVersion(page) == ver && ValidPage(page))
                     {
-                        Directory.CreateDirectory(DataRoot);
-                        File.WriteAllBytes(CachePath, page);
+                        // gravado do jeito seguro (.tmp + troca): nunca fica um app.html pela metade
+                        SafeWrite(CachePath, Encoding.UTF8.GetString(page));
                         html = page; servedVersion = ver;
+                        Log("app atualizado para v" + ver);
                         return 1;
                     }
+                    Log("index.html v" + ver + " veio incompleto: ignorado");
                 }
             }
-            catch { }
+            catch (Exception e) { Log("atualização: " + e.Message); }
             return 0;
         }
     }
 
+    // launcher 16: cada pedido em paralelo. Antes era um por vez: uma prévia de link lenta (6 s) ou o download do .exe novo
+    // (até 60 s) travava o backup da conta e todo o resto.
     static void Serve(HttpListener listener)
     {
         while (listener.IsListening)
         {
             HttpListenerContext c;
             try { c = listener.GetContext(); } catch { return; }
+            ThreadPool.QueueUserWorkItem(_ => Handle(c));
+        }
+    }
+    static readonly object backupLock = new object();
+    static void Handle(HttpListenerContext c)
+    {
             try
             {
                 string path = c.Request.Url.AbsolutePath;
@@ -313,13 +398,13 @@ static class Program
                 else if (path == "/api/appaudio" && c.Request.IsWebSocketRequest && c.Request.Headers["Origin"] == "http://localhost:" + Port)
                 {
                     // o som do programa escolhido vai pro app por WebSocket (só a página do próprio Concorde pode abrir)
-                    int pid; if (!int.TryParse(c.Request.QueryString["pid"], out pid) || pid < 0) { c.Response.StatusCode = 400; c.Response.Close(); continue; }
+                    int pid; if (!int.TryParse(c.Request.QueryString["pid"], out pid) || pid < 0) { c.Response.StatusCode = 400; c.Response.Close(); return; }
                     var ctx = c;
                     var t = new Thread(() => StreamAppAudio(ctx, pid));
                     t.IsBackground = true;
                     t.SetApartmentState(ApartmentState.MTA);
                     t.Start();
-                    continue; // a conexão fica aberta
+                    return; // a conexão fica aberta
                 }
                 else if (path == "/api/backup" && c.Request.Headers["X-TelaCall"] == "1")
                 {
@@ -334,25 +419,47 @@ static class Program
                     {
                         string json;
                         using (var r = new StreamReader(c.Request.InputStream, Encoding.UTF8)) json = r.ReadToEnd();
-                        if (json.Length > 20 && json.Length < 30000000 && json.StartsWith("{") && json.Contains("\"tc-me\""))
+                        if (json.Length > 20 && json.Length < 30000000 && json.StartsWith("{") && json.TrimEnd().EndsWith("}") && json.Contains("\"tc-me\"") && CodeOf(json) != null)
                         {
                             bool now = c.Request.QueryString["agora"] == "1";
-                            Directory.CreateDirectory(DataRoot);
-                            if (File.Exists(file)) { try { File.Copy(file, Path.Combine(DataRoot, "conta.anterior.json"), true); } catch { } }
-                            SafeWrite(file, json);
-                            if (user != null) SafeWrite(Path.Combine(DataRoot, @"contas\" + user + ".json"), json);
-                            DailyCopy(json, user);
-                            // a da nuvem é atualizada no máximo a cada 10 min (pra não ficar sincronizando o tempo todo); ao sair, na hora
-                            try
+                            lock (backupLock)
+                            if (c.Request.QueryString["guardar"] == "1")
                             {
-                                if (now || !File.Exists(cloud) || (DateTime.Now - File.GetLastWriteTime(cloud)).TotalMinutes >= 10)
+                                // antes de voltar pra uma cópia antiga: a de agora fica em guardadas\ (dá pra desfazer)
+                                SafeWrite(Path.Combine(DataRoot, "guardadas", "conta-" + DateTime.Now.ToString("yyyyMMdd-HHmmss") + ".json"), json);
+                                body = Encoding.UTF8.GetBytes("{\"ok\":true}");
+                            }
+                            else
+                            {
+                                Directory.CreateDirectory(DataRoot);
+                                string why = c.Request.QueryString["restaurou"] == "1" ? null : ShrinkCheck(file, json);
+                                if (why != null)
                                 {
-                                    SafeWrite(cloud, json);
-                                    if (user != null) SafeWrite(Path.Combine(CloudDir, @"contas\" + user + ".json"), json);
+                                    // launcher 16: a cópia nova é bem menor que a guardada (o navegador pode ter "esquecido" amigos e
+                                    // mensagens): não grava por cima. Se continuar assim por 1 h, aceita, mas guarda a grande antes.
+                                    Log("backup segurado: " + why);
+                                    body = Encoding.UTF8.GetBytes("{\"ok\":false,\"motivo\":\"encolheu\"}");
+                                }
+                                else
+                                {
+                                    Generation(file);
+                                    if (File.Exists(file)) { try { File.Copy(file, Path.Combine(DataRoot, "conta.anterior.json"), true); } catch { } }
+                                    SafeWrite(file, json);
+                                    if (user != null) SafeWrite(Path.Combine(DataRoot, @"contas\" + user + ".json"), json);
+                                    DailyCopy(json, user);
+                                    // a da nuvem é atualizada no máximo a cada 10 min (pra não ficar sincronizando o tempo todo); ao sair, na hora
+                                    try
+                                    {
+                                        if (now || !File.Exists(cloud) || (DateTime.Now - File.GetLastWriteTime(cloud)).TotalMinutes >= 10)
+                                        {
+                                            SafeWrite(cloud, json);
+                                            if (user != null) SafeWrite(Path.Combine(CloudDir, @"contas\" + user + ".json"), json);
+                                        }
+                                    }
+                                    catch (Exception e) { Log("cópia do OneDrive falhou: " + e.Message); }
+                                    body = Encoding.UTF8.GetBytes("{\"ok\":true}");
                                 }
                             }
-                            catch { }
-                            body = Encoding.UTF8.GetBytes("{\"ok\":true}");
                         }
                         else body = Encoding.UTF8.GetBytes("{\"ok\":false}");
                     }
@@ -360,7 +467,8 @@ static class Program
                     {
                         // saiu da conta: não entra mais sozinho nela (a cópia em contas\ continua)
                         // só apaga se a cópia for mesmo da conta que saiu (outra conta ou perfil de teste não apaga a de ninguém)
-                        foreach (var f in new[] { file, cloud }) try { if (File.Exists(f) && user != null && IsAccountOf(File.ReadAllText(f, Encoding.UTF8), user)) File.Delete(f); } catch { }
+                        lock (backupLock)
+                            foreach (var f in new[] { file, cloud }) try { if (File.Exists(f) && user != null && IsAccountOf(File.ReadAllText(f, Encoding.UTF8), user)) File.Delete(f); } catch { }
                         body = Encoding.UTF8.GetBytes("{\"ok\":true}");
                     }
                     else
@@ -368,8 +476,45 @@ static class Program
                         string src;
                         if (user != null) src = Newest(Path.Combine(DataRoot, @"contas\" + user + ".json"), Path.Combine(CloudDir, @"contas\" + user + ".json"));
                         else src = File.Exists(file) ? file : File.Exists(cloud) ? cloud : null; // a cópia do PC; se não tiver (PC formatado), a da nuvem
-                        try { body = src != null ? File.ReadAllBytes(src) : Encoding.UTF8.GetBytes("{}"); }
-                        catch { body = Encoding.UTF8.GetBytes("{}"); }
+                        lock (backupLock)
+                        {
+                            try { body = src != null ? File.ReadAllBytes(src) : Encoding.UTF8.GetBytes("{}"); }
+                            catch { body = Encoding.UTF8.GetBytes("{}"); }
+                        }
+                    }
+                    c.Response.ContentType = "application/json; charset=utf-8";
+                    c.Response.Headers["Cache-Control"] = "no-store";
+                    c.Response.OutputStream.Write(body, 0, body.Length);
+                }
+                else if (path == "/api/historico" && c.Request.Headers["X-TelaCall"] == "1")
+                {
+                    // launcher 16: cópias antigas da conta (uma por dia, as de meia em meia hora e as grandes guardadas),
+                    // pra recuperar amigos e mensagens que sumiram. Sem "f": a lista; com "f=pasta/arquivo.json": o conteúdo.
+                    string f = c.Request.QueryString["f"];
+                    byte[] body;
+                    if (f == null)
+                    {
+                        var sb = new StringBuilder("[");
+                        foreach (var dir in HistDirs)
+                        {
+                            string d = Path.Combine(DataRoot, dir);
+                            if (!Directory.Exists(d)) continue;
+                            foreach (var p in Directory.GetFiles(d, "*.json"))
+                            {
+                                var fi = new FileInfo(p);
+                                long t = (long)(fi.LastWriteTimeUtc - new DateTime(1970, 1, 1)).TotalMilliseconds;
+                                if (sb.Length > 1) sb.Append(',');
+                                sb.Append("{\"f\":" + JsonEsc(dir + "/" + fi.Name) + ",\"t\":" + t + ",\"size\":" + fi.Length + "}");
+                            }
+                        }
+                        body = Encoding.UTF8.GetBytes(sb.Append(']').ToString());
+                    }
+                    else
+                    {
+                        // só as pastas do histórico e só nome de arquivo simples (nada de "..\")
+                        var m = Regex.Match(f, @"^(historico|geracoes|guardadas)/([\w.-]+\.json)$");
+                        string p = m.Success ? Path.Combine(DataRoot, m.Groups[1].Value, m.Groups[2].Value) : null;
+                        lock (backupLock) body = p != null && File.Exists(p) ? File.ReadAllBytes(p) : Encoding.UTF8.GetBytes("{}");
                     }
                     c.Response.ContentType = "application/json; charset=utf-8";
                     c.Response.Headers["Cache-Control"] = "no-store";
@@ -441,8 +586,7 @@ static class Program
                 else c.Response.StatusCode = 404;
                 c.Response.Close();
             }
-            catch { }
-        }
+            catch (Exception e) { Log("erro em " + c.Request.Url.AbsolutePath + ": " + e.Message); try { c.Response.Abort(); } catch { } }
     }
 
     // "Desinstalar" (pelo Windows → Aplicativos instalados): tira o programa, os atalhos e o "abrir com o Windows".
@@ -464,9 +608,18 @@ static class Program
         }
         catch { }
         foreach (var b in browsers) try { if (b.MainWindowHandle != IntPtr.Zero) b.CloseMainWindow(); } catch { }
-        var until = DateTime.Now.AddSeconds(8);
-        while (DateTime.Now < until && browsers.Exists(b => { try { return !b.HasExited; } catch { return false; } })) Thread.Sleep(250);
-        foreach (var b in browsers) try { if (!b.HasExited) b.Kill(); } catch { }
+        // launcher 16: espera e pergunta em vez de fechar o navegador à força (a força pode apagar os dados)
+        Func<bool> open = () => browsers.Exists(b => { try { return !b.HasExited; } catch { return false; } });
+        while (true)
+        {
+            var until = DateTime.Now.AddSeconds(30);
+            while (DateTime.Now < until && open()) Thread.Sleep(250);
+            if (!open()) break;
+            if (quiet) { Log("desinstalar: janela não fechou, cancelado"); return; }
+            if (MessageBox.Show("A janela do Concorde ainda está aberta.\n\nFeche ela e clique em Tentar novamente.",
+                    AppName, MessageBoxButtons.RetryCancel, MessageBoxIcon.Warning) != DialogResult.Retry) return;
+            foreach (var b in browsers) try { if (!b.HasExited && b.MainWindowHandle != IntPtr.Zero) b.CloseMainWindow(); } catch { }
+        }
         foreach (var p in Process.GetProcessesByName("Concorde")) { if (p.Id != Process.GetCurrentProcess().Id) try { p.Kill(); } catch { } }
         SetAutostart(false);
         try { Registry.CurrentUser.DeleteSubKeyTree(@"Software\Microsoft\Windows\CurrentVersion\Uninstall\Concorde", false); } catch { }

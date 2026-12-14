@@ -124,19 +124,39 @@ static class Activity
         Uri u;
         if (url == null || !Uri.TryCreate(url, UriKind.Absolute, out u) || (u.Scheme != "http" && u.Scheme != "https")) return "{}";
         // não deixa olhar dentro da rede de casa (roteador, outros PCs)
-        string h = u.Host.ToLowerInvariant();
-        if (h == "localhost" || h.EndsWith(".local") || Regex.IsMatch(h, @"^(127\.|10\.|192\.168\.|169\.254\.|172\.(1[6-9]|2\d|3[01])\.|0\.|\[)")) return "{}";
+        if (!PublicHost(u)) return "{}";
         lock (previewCache) { string hit; if (previewCache.TryGetValue(url, out hit)) return hit; }
         string json = "{}";
         try
         {
             ServicePointManager.SecurityProtocol |= (SecurityProtocolType)3072;
-            var req = (HttpWebRequest)WebRequest.Create(u);
-            req.Timeout = 6000; req.ReadWriteTimeout = 6000;
-            req.UserAgent = "Mozilla/5.0 (compatible; Discordbot/2.0; +https://discordapp.com)"; // os sites mandam o cartão pra esse robô
-            req.Accept = "text/html";
-            req.AllowAutoRedirect = true; req.MaximumAutomaticRedirections = 4;
-            using (var resp = (HttpWebResponse)req.GetResponse())
+            // launcher 16: segue os redirecionamentos um por um, conferindo cada endereço (antes um site podia
+            // redirecionar pro roteador ou outro PC da casa e o Concorde abria)
+            HttpWebResponse resp0 = null;
+            for (int hop = 0; hop < 5; hop++)
+            {
+                var req = (HttpWebRequest)WebRequest.Create(u);
+                req.Timeout = 6000; req.ReadWriteTimeout = 6000;
+                req.UserAgent = "Mozilla/5.0 (compatible; Discordbot/2.0; +https://discordapp.com)"; // os sites mandam o cartão pra esse robô
+                req.Accept = "text/html";
+                req.AllowAutoRedirect = false;
+                HttpWebResponse r;
+                try { r = (HttpWebResponse)req.GetResponse(); }
+                catch (WebException we) { r = we.Response as HttpWebResponse; if (r == null) throw; }
+                int code = (int)r.StatusCode;
+                string loc = r.Headers["Location"];
+                if (code >= 300 && code < 400 && loc != null)
+                {
+                    r.Close();
+                    Uri next;
+                    if (!Uri.TryCreate(u, loc, out next) || (next.Scheme != "http" && next.Scheme != "https") || !PublicHost(next)) return "{}";
+                    u = next; continue;
+                }
+                if (code >= 400) { r.Close(); break; }
+                resp0 = r; break;
+            }
+            if (resp0 != null)
+            using (var resp = resp0)
             using (var s = resp.GetResponseStream())
             {
                 if (resp.ContentType != null && resp.ContentType.StartsWith("image/"))
@@ -158,9 +178,41 @@ static class Activity
                 }
             }
         }
-        catch { }
+        catch (Exception e) { Program.Log("prévia de link: " + e.Message); }
         lock (previewCache) { if (previewCache.Count > 300) previewCache.Clear(); previewCache[url] = json; }
         return json;
+    }
+    // o endereço é da internet de verdade? (nome resolvido: nenhum dos IPs pode ser da rede de casa, do próprio PC etc.)
+    static bool PublicHost(Uri u)
+    {
+        string h = u.Host.ToLowerInvariant();
+        if (h == "localhost" || h.EndsWith(".local") || h.EndsWith(".localhost") || h.EndsWith(".lan") || h.EndsWith(".home") || h.EndsWith(".internal")) return false;
+        try
+        {
+            var ips = Dns.GetHostAddresses(u.DnsSafeHost);
+            if (ips.Length == 0) return false;
+            foreach (var ip in ips) if (!PublicIp(ip)) return false;
+            return true;
+        }
+        catch { return false; }
+    }
+    static bool PublicIp(System.Net.IPAddress ip)
+    {
+        if (System.Net.IPAddress.IsLoopback(ip)) return false;
+        if (ip.AddressFamily == System.Net.Sockets.AddressFamily.InterNetworkV6)
+        {
+            if (ip.IsIPv4MappedToIPv6) return PublicIp(ip.MapToIPv4());
+            if (ip.IsIPv6LinkLocal || ip.IsIPv6SiteLocal || ip.IsIPv6Multicast) return false;
+            byte b0 = ip.GetAddressBytes()[0];
+            return (b0 & 0xFE) != 0xFC && !ip.Equals(System.Net.IPAddress.IPv6None) && !ip.Equals(System.Net.IPAddress.IPv6Any); // fc00::/7 = rede interna
+        }
+        var b = ip.GetAddressBytes();
+        if (b[0] == 0 || b[0] == 10 || b[0] == 127 || b[0] >= 224) return false;
+        if (b[0] == 169 && b[1] == 254) return false;
+        if (b[0] == 172 && b[1] >= 16 && b[1] <= 31) return false;
+        if (b[0] == 192 && b[1] == 168) return false;
+        if (b[0] == 100 && b[1] >= 64 && b[1] <= 127) return false; // CGNAT da operadora
+        return true;
     }
     static string Meta(string html, string key)
     {
