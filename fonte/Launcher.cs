@@ -306,10 +306,16 @@ static class Program
                 string json = Encoding.UTF8.GetString(FetchBytes(Config.UpdateUrl + "version.json" + bust, 6000));
                 int ver = JsonInt(json, "version"), lver = JsonInt(json, "launcher");
                 string exeName = JsonStr(json, "exe");
+                // launcher 17: toda atualização precisa estar assinada com a chave do dono (que fica só no PC dele).
+                // Quem invadir o GitHub ou o site consegue trocar os arquivos, mas não consegue assinar: o Concorde recusa.
+                string sigs = null;
+                Func<string> Sigs = () => sigs ?? (sigs = Encoding.UTF8.GetString(FetchBytes(Config.UpdateUrl + "assinatura.json" + bust, 6000)));
                 if (!exeReplaced && lver > Config.LauncherVersion && exeName != null)
                 {
                     byte[] exe = FetchBytes(Config.UpdateUrl + Uri.EscapeDataString(exeName) + bust, 60000);
-                    if (exe.Length > 50000 && exe[0] == 'M' && exe[1] == 'Z')
+                    string why = Signed(Sigs(), "exe", lver, exe);
+                    if (why != null) LogOnce("exe " + lver + " recusado: " + why);
+                    else if (exe.Length > 50000 && exe[0] == 'M' && exe[1] == 'Z')
                     {
                         // launcher 16: grava o novo inteiro do lado (.novo) e só então troca. Antes renomeava o atual e gravava
                         // por cima: se a gravação falhasse (antivírus, disco cheio), o Concorde.exe sumia.
@@ -328,6 +334,8 @@ static class Program
                 if (ver > servedVersion)
                 {
                     byte[] page = FetchBytes(Config.UpdateUrl + "index.html" + bust, 30000);
+                    string why = Signed(Sigs(), "app", ver, page);
+                    if (why != null) { LogOnce("app v" + ver + " recusado: " + why); return 0; }
                     if (ParseVersion(page) == ver && ValidPage(page))
                     {
                         // gravado do jeito seguro (.tmp + troca): nunca fica um app.html pela metade
@@ -343,6 +351,35 @@ static class Program
             return 0;
         }
     }
+
+    // ---------- launcher 17: atualização assinada ----------
+    // chave PÚBLICA do dono (RSA 3072). A privada fica só no PC dele (Concorde-chave\chave-privada-atualizacao.pem).
+    const string UpdKeyMod = "rlF5+3+hPcrCZEkjUTo29tZXbQFn5EzQHLS3lvxSdmYX5ARnUn9YIyQGhuPMup3xQV5/QfG78jXoqxu3TSCRaMAxYLwNpnx8aowuSgJlww3AuNzalCnrzchCJPbr7WTCXOq3GlFqPP4e3EAegkc58Toi9gyJgk9ueqRq7xiW2Mw2/Tn+vA8BV9eWc9I5emTlAwe8Um1DpGaKlWm1j58RCm8SqbBYxxns5rsnlP4pZWWTDiqSA4wbuaKt38iCmgIUffvxX7d2+sHozBtDKXyqYrPBZiajKT0n3MhxCCLH/3Ewcqxrpk4y757Bs2AHwSd/sgC8Y4Vyyc/RQ72jFGpSLL9uZtQPiVyjUPPf1WrBPRKdDS6EdmS3VOlbnXioxBu4yuMpUNj4/jfsWLIiMy1ngAAL5gP2pr8vAwOmDhE0mBJ/C0NSYvj22yZ+28DNvsDk3Hng7uCiJt9DEJc4Quf2hHBUrkyJnaJrjx22jX7xlmIeRXqUWnBuqTE+KZPaO9Dn";
+    // assinatura.json: {"app":{"v":40,"sha":"<sha256 hex>","sig":"<base64>"},"exe":{...}}
+    // a assinatura vale para o texto "concorde-<app|exe>|<versão>|<sha256 hex>": não dá pra reaproveitar a de outra versão
+    static string Signed(string sigs, string kind, int ver, byte[] file)
+    {
+        try
+        {
+            var m = Regex.Match(sigs ?? "", "\"" + kind + "\"\\s*:\\s*(\\{[^}]*\\})");
+            if (!m.Success) return "sem assinatura";
+            string part = m.Groups[1].Value, sha = JsonStr(part, "sha"), sig = JsonStr(part, "sig");
+            if (JsonInt(part, "v") != ver) return "assinatura é de outra versão";
+            string hex;
+            using (var h = System.Security.Cryptography.SHA256.Create()) hex = BitConverter.ToString(h.ComputeHash(file)).Replace("-", "").ToLowerInvariant();
+            if (sha != hex) return "o arquivo não bate com o assinado";
+            using (var rsa = new System.Security.Cryptography.RSACryptoServiceProvider())
+            {
+                rsa.ImportParameters(new System.Security.Cryptography.RSAParameters { Modulus = Convert.FromBase64String(UpdKeyMod), Exponent = new byte[] { 1, 0, 1 } });
+                byte[] msg = Encoding.UTF8.GetBytes("concorde-" + kind + "|" + ver + "|" + hex);
+                if (!rsa.VerifyData(msg, "SHA256", Convert.FromBase64String(sig ?? ""))) return "assinatura inválida";
+            }
+            return null;
+        }
+        catch (Exception e) { return "erro ao conferir: " + e.Message; }
+    }
+    static string lastLog;
+    static void LogOnce(string s) { if (s != lastLog) { lastLog = s; Log(s); } }
 
     // launcher 16: cada pedido em paralelo. Antes era um por vez: uma prévia de link lenta (6 s) ou o download do .exe novo
     // (até 60 s) travava o backup da conta e todo o resto.
