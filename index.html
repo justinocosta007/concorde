@@ -1151,7 +1151,7 @@
 
 <script>
 // aumente a cada atualização: os .exe dos amigos baixam sozinhos quando o número sobe
-const APP_VERSION = 39;
+const APP_VERSION = 40;
 const $ = id => document.getElementById(id);
 const PREFIX = 'telacall-v1-';
 const ICE = { iceServers: [
@@ -4911,6 +4911,56 @@ function paintSettings() {
     load('vkey', null) ? 'Trocar' : 'Criar senha', () => openPassModal());
   row('Trocar de conta', 'Sai desta conta pra entrar com outra ou criar uma nova. Esta fica salva (PC e OneDrive).', 'Sair', () => $('btnLogout').click());
   row('Cópia da conta', 'Salva um arquivo com sua conta (amigos, mensagens, cargos). Use antes de formatar ou pra levar pra outro PC.', 'Exportar', exportAccount);
+  isExeP.then(exe => { if (exe && !perfil) row('Recuperar cópia antiga', 'Sumiram amigos ou mensagens? Volte para uma cópia de antes (o Concorde guarda uma por dia e as das últimas 6 horas).', 'Ver cópias', openHistory); });
+}
+// v40: lista as cópias antigas da conta guardadas pelo Concorde.exe (launcher 16) e volta para uma delas.
+// A conta de agora fica guardada antes (o .exe mantém as últimas), então dá pra desfazer.
+async function openHistory() {
+  let list;
+  try {
+    const r = await fetch('/api/historico', { headers: { 'X-TelaCall': '1' }, cache: 'no-store' });
+    list = r.ok ? await r.json() : null;
+  } catch {}
+  if (!Array.isArray(list)) return toast('Atualize o Concorde (Configurações › Sistema › Buscar atualização) para usar isso.', 5000);
+  list.sort((a, b) => b.t - a.t);
+  const wrap = el('div', 'modal'); wrap.id = 'histPick';
+  const card = el('div', 'card');
+  card.append(el('h2', '', '🕘 Recuperar cópia antiga'),
+    el('p', '', 'Escolha de quando. A conta de agora fica guardada antes, então dá para voltar se não for a certa.'));
+  const box = el('div', 'apList');
+  const close = () => wrap.remove();
+  const kind = f => f.startsWith('guardadas/') ? 'guardada (era maior)' : f.startsWith('geracoes/') ? 'automática' : 'do dia';
+  for (const h of list.slice(0, 40)) {
+    const row = el('div', 'apRow');
+    const info = el('div', 'info');
+    info.append(el('div', 'nm', new Date(h.t).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' })),
+      el('div', 'st', kind(h.f) + ' · ' + Math.max(1, Math.round(h.size / 1024)) + ' KB'));
+    row.append(el('span', 'apIc', '💾'), info);
+    row.onclick = () => restoreHistory(h, close);
+    box.appendChild(row);
+  }
+  if (!box.children.length) box.appendChild(el('div', 'hint', 'Ainda não tem nenhuma cópia antiga.'));
+  const btns = el('div', 'apBtns');
+  const cancel = el('button', '', 'Fechar'); cancel.onclick = close;
+  btns.append(cancel); card.append(box, btns); wrap.appendChild(card);
+  wrap.onclick = e => { if (e.target === wrap) close(); };
+  document.body.appendChild(wrap);
+}
+async function restoreHistory(h, close) {
+  let data;
+  try { data = await (await fetch('/api/historico?f=' + encodeURIComponent(h.f), { headers: { 'X-TelaCall': '1' }, cache: 'no-store' })).json(); } catch {}
+  let me = null; try { me = JSON.parse(data?.[KEY + '-me']); } catch {}
+  if (!me?.code) return toast('Essa cópia não abriu.');
+  if (me.code !== profile.code) return toast('Essa cópia é de outra conta (@' + (me.user || '?') + ').', 4000);
+  const when = new Date(h.t).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' });
+  if (!confirm('Voltar a conta para a cópia de ' + when + '?\n\nO que mudou depois disso (amigos novos, mensagens) sai deste PC. A conta de agora fica guardada e aparece nesta lista.')) return;
+  close();
+  try { if (room) leaveCall(); } catch {}
+  await backupAccount(false, true, 'guardar'); // guarda a de agora em guardadas\ (aparece nesta lista)
+  for (const k of Object.keys(localStorage)) if (k.startsWith(KEY + '-') && !k.slice(KEY.length + 1).includes('-')) localStorage.removeItem(k);
+  if (!applyBackup(data)) return toast('Não deu para gravar. Feche e abra o Concorde e tente de novo.', 6000);
+  await backupAccount(false, true, 'restaurou').catch(() => {}); // escolhida de propósito: grava mesmo sendo menor
+  location.reload();
 }
 function showSPage(p) {
   if (p === 'perfil') { closeSettings(); return openProfileEdit(); }
@@ -5686,7 +5736,7 @@ window.addEventListener('beforeunload', () => { backupAccount(true); try { peer?
 // O navegador pode perder os dados (PC desligado na hora errada, limpeza...). O .exe guarda uma cópia num
 // arquivo próprio, e se a conta sumir ela volta sozinha ao abrir.
 // Cada conta também fica em Documentos\Concorde\contas\<usuário>.json (OneDrive): formatou o PC, as contas continuam lá.
-function backupAccount(leaving, now) {
+function backupAccount(leaving, now, extra) {
   if (!profile || perfil) return Promise.resolve(); // perfis de teste (?perfil=) não entram
   const data = {};
   for (let i = 0; i < localStorage.length; i++) {
@@ -5694,7 +5744,7 @@ function backupAccount(leaving, now) {
     if (k === KEY + '-me' || (k.startsWith(KEY + '-') && !k.slice(KEY.length + 1).includes('-'))) data[k] = localStorage.getItem(k);
   }
   if (!data[KEY + '-me']) return Promise.resolve();
-  const url = '/api/backup?user=' + encodeURIComponent(profile.user || '') + (now ? '&agora=1' : '');
+  const url = '/api/backup?user=' + encodeURIComponent(profile.user || '') + (now ? '&agora=1' : '') + (extra ? '&' + extra + '=1' : '');
   return isExeP.then(exe => exe && fetch(url, { method: 'POST', headers: { 'X-TelaCall': '1', 'Content-Type': 'application/json' }, body: JSON.stringify(data), keepalive: leaving && JSON.stringify(data).length < 60000 }).catch(() => {}));
 }
 // contas guardadas neste PC / no OneDrive (pra tela de entrar)
