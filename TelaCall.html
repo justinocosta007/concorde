@@ -1151,7 +1151,7 @@
 
 <script>
 // aumente a cada atualização: os .exe dos amigos baixam sozinhos quando o número sobe
-const APP_VERSION = 42;
+const APP_VERSION = 43;
 const $ = id => document.getElementById(id);
 const PREFIX = 'telacall-v1-';
 const ICE = { iceServers: [
@@ -1542,7 +1542,10 @@ const fhelloMsg = (code, conn) => ({ t: 'fhello', name: profile.name, user: prof
 // Ao conectar, cada lado assina um número que o outro mandou: quem ocupar o endereço de alguém no PeerJS não tem a chave
 // e não recebe nada (antes recebia as DMs e os cofres). Mensagens, ações, canais/cargos e moderação vão assinados:
 // de quem já tem a chave pinada, só vale o que estiver assinado por ela. De quem ainda não atualizou, funciona como antes.
-const OWNER_PUB = ''; // chave pública do líder: entra fixa numa próxima versão (depois que a dele for criada)
+// v43: chave pública do líder (PHG98Y), fixa no app: ninguém consegue se passar por ele nem pra quem nunca falou direto com ele.
+// O que ele fez antes da identidade existir (antes de OWNER_SINCE) continua valendo sem assinatura.
+const OWNER_PUB = 'BPZ1wYcH8UMZFQt2FGpVlPdN/TZgQgxBP9YyuAjsNWnFPK7LTfhd4LAfsU+jN6AeMUdqANJobMaybyBy1uPnc+A=';
+const OWNER_SINCE = 1797218448101;
 let myPub = null, idPromise = null, idPriv = null;
 const pins = load('idpins', {}); // código -> { p: chave pública, t: desde quando }
 const ECDSA = { name: 'ECDSA', namedCurve: 'P-256' }, ESIG = { name: 'ECDSA', hash: 'SHA-256' };
@@ -1567,7 +1570,7 @@ async function verifyText(pub, sig, t) {
     return await crypto.subtle.verify(ESIG, k, unb64(sig), new TextEncoder().encode(t));
   } catch { return false; }
 }
-const pinOf = code => (code === OWNER && OWNER_PUB) ? { p: OWNER_PUB, t: 0 } : pins[code];
+const pinOf = code => (code === OWNER && OWNER_PUB) ? { p: OWNER_PUB, t: OWNER_SINCE } : pins[code];
 // JSON com as chaves em ordem (o mesmo texto dos dois lados), sem a assinatura
 function canon(v) {
   if (Array.isArray(v)) return '[' + v.map(canon).join(',') + ']';
