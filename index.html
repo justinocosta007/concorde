@@ -1151,7 +1151,7 @@
 
 <script>
 // aumente a cada atualização: os .exe dos amigos baixam sozinhos quando o número sobe
-const APP_VERSION = 41;
+const APP_VERSION = 42;
 const $ = id => document.getElementById(id);
 const PREFIX = 'telacall-v1-';
 const ICE = { iceServers: [
@@ -1293,7 +1293,7 @@ function save(k, v) {
   try { localStorage.setItem(KEY + '-' + k, JSON.stringify(v)); } catch {}
   if (k === 'me' || k === 'friends' || k === 'userPrefs') scheduleVault(); // a cópia com senha acompanha
   // mudou algo importante: a cópia no PC/OneDrive é atualizada logo (não espera os 2 minutos)
-  if (/^(me|friends|msgs|dmOpen|dmClosed|channels|ops|userPrefs|vkey|vault|vaults|favs|reminders|settings)$/.test(k)) {
+  if (/^(me|friends|msgs|dmOpen|dmClosed|channels|ops|userPrefs|vkey|vault|vaults|favs|reminders|settings|idkey|idpins)$/.test(k)) {
     clearTimeout(backupTimer); backupTimer = setTimeout(() => backupAccount(false), 8000);
   }
 }
@@ -1445,8 +1445,7 @@ function boot() {
   $('setup').hidden = true; $('app').hidden = false;
   renderSelf(); renderFriends(); updateButtons();
   showView({ type: 'text', id: 'geral' });
-  startPeer();
-  startLookup();
+  idP().catch(() => {}).then(() => { startPeer(); startLookup(); });
   applyServerFlags();
   setTimeout(syncProfIdentity, 25000);
   // abriu por um link de convite: manda pedido de amizade pra quem convidou
@@ -1532,10 +1531,125 @@ function changeUser() {
   if (u === profile.user) return;
   profile.user = u; save('me', profile); renderSelf(); syncProfIdentity();
   lookupTries = 0; startLookup();
-  for (const o of online.values()) if (o.conn.open) o.conn.send(fhelloMsg(codeOf(o.conn.peer)));
+  for (const o of online.values()) if (o.conn.open) o.conn.send(fhelloMsg(codeOf(o.conn.peer), o.conn));
   toast(`Agora você é @${u}`);
 }
-const fhelloMsg = code => ({ t: 'fhello', name: profile.name, user: profile.user, friend: isFriend(code) });
+const fhelloMsg = (code, conn) => ({ t: 'fhello', name: profile.name, user: profile.user, friend: isFriend(code),
+  ...(myPub ? { pub: myPub, n: conn ? (conn._idn || (conn._idn = b64(crypto.getRandomValues(new Uint8Array(16))))) : undefined } : {}) });
+
+// ---------- v42: identidade assinada (Etapa 4 da auditoria) ----------
+// Cada conta tem um par de chaves (ECDSA P-256). A pública vai no "oi" (fhello) e o amigo guarda ("pina") na primeira vez.
+// Ao conectar, cada lado assina um número que o outro mandou: quem ocupar o endereço de alguém no PeerJS não tem a chave
+// e não recebe nada (antes recebia as DMs e os cofres). Mensagens, ações, canais/cargos e moderação vão assinados:
+// de quem já tem a chave pinada, só vale o que estiver assinado por ela. De quem ainda não atualizou, funciona como antes.
+const OWNER_PUB = ''; // chave pública do líder: entra fixa numa próxima versão (depois que a dele for criada)
+let myPub = null, idPromise = null, idPriv = null;
+const pins = load('idpins', {}); // código -> { p: chave pública, t: desde quando }
+const ECDSA = { name: 'ECDSA', namedCurve: 'P-256' }, ESIG = { name: 'ECDSA', hash: 'SHA-256' };
+function idP() {
+  return idPromise || (idPromise = (async () => {
+    let k = load('idkey', null);
+    if (!k?.pub || !k?.jwk) {
+      const pair = await crypto.subtle.generateKey(ECDSA, true, ['sign', 'verify']);
+      k = { pub: b64(await crypto.subtle.exportKey('raw', pair.publicKey)), jwk: await crypto.subtle.exportKey('jwk', pair.privateKey) };
+      save('idkey', k);
+    }
+    idPriv = await crypto.subtle.importKey('jwk', k.jwk, ECDSA, false, ['sign']);
+    myPub = k.pub;
+  })().catch(e => { idPromise = null; throw e; }));
+}
+async function signText(t) { await idP(); return b64(await crypto.subtle.sign(ESIG, idPriv, new TextEncoder().encode(t))); }
+const pubKeys = new Map();
+async function verifyText(pub, sig, t) {
+  try {
+    let k = pubKeys.get(pub);
+    if (!k) { k = await crypto.subtle.importKey('raw', unb64(pub), ECDSA, false, ['verify']); pubKeys.set(pub, k); }
+    return await crypto.subtle.verify(ESIG, k, unb64(sig), new TextEncoder().encode(t));
+  } catch { return false; }
+}
+const pinOf = code => (code === OWNER && OWNER_PUB) ? { p: OWNER_PUB, t: 0 } : pins[code];
+// JSON com as chaves em ordem (o mesmo texto dos dois lados), sem a assinatura
+function canon(v) {
+  if (Array.isArray(v)) return '[' + v.map(canon).join(',') + ']';
+  if (v && typeof v === 'object') return '{' + Object.keys(v).filter(k => k !== 'sg' && v[k] !== undefined).sort().map(k => JSON.stringify(k) + ':' + canon(v[k])).join(',') + '}';
+  return JSON.stringify(v ?? null);
+}
+// o que é assinado de cada tipo: a versão "limpa" (igual nos dois lados), com o horário original
+const SIGS = {
+  msg: { clean: r => { const c = cleanMsg(r); if (c) c.ts = Number(r.ts) || 0; return c; }, who: c => c.from, when: c => c.ts },
+  op: { clean: r => { const c = cleanOp(r); if (c) c.upd = Number(r.upd) || 0; return c; }, who: c => c.from, when: c => c.upd },
+  chan: { clean: r => cleanChannel(r), who: c => c.mod, when: c => c.upd },
+  mod: { clean: r => (r && typeof r === 'object' ? { ...r } : null), who: c => c.by, when: () => Infinity },
+};
+async function signObj(kind, o) { const c = SIGS[kind].clean(o); if (c) o.sg = await signText(kind + '|' + canon(c)); return o; }
+// vale? sem chave pinada do autor: vale como antes. Com chave: precisa da assinatura dela
+// (só o que é de antes de ele atualizar pode vir sem assinatura).
+async function sigOk(kind, raw) {
+  const c = SIGS[kind].clean(raw); if (!c) return true; // o resto do app descarta o inválido
+  const pin = pinOf(SIGS[kind].who(c)); if (!pin) return true;
+  if (typeof raw.sg !== 'string') return SIGS[kind].when(c) < pin.t;
+  return verifyText(pin.p, raw.sg, kind + '|' + canon(c));
+}
+async function sigFilter(kind, list, max) {
+  const out = [];
+  for (const x of Array.isArray(list) ? list.slice(0, max) : []) if (await sigOk(kind, x)) out.push(x);
+  return out;
+}
+const idWarned = new Set();
+function idWarn(code, text) { if (idWarned.has(code)) return; idWarned.add(code); toast(text, 9000); }
+// a chave de um amigo mudou: pode ser impostor. Só aceita se a pessoa confirmar (ex.: o amigo formatou sem backup)
+function keyChanged(code, conn, newPub, name) {
+  conn._idBad = true;
+  if (idWarned.has(code)) return; idWarned.add(code);
+  setTimeout(() => {
+    if (confirm(`⚠️ A identidade de ${name || friendName(code)} mudou.\n\nPode ser alguém se passando por essa pessoa: por segurança nada foi enviado.\n\nSó aceite se ela te confirmou (por exemplo, formatou o PC e perdeu a conta). Aceitar a nova identidade?`)) {
+      pins[code] = { p: newPub, t: Date.now() }; save('idpins', pins); idWarned.delete(code);
+      try { conn.close(); } catch {}
+    }
+  }, 50);
+}
+// porta de entrada das conexões de amigo: confere a identidade e as assinaturas antes de tratar (em ordem)
+function friendIn(code, conn, m) {
+  conn._q = (conn._q || Promise.resolve()).then(() => friendInNow(code, conn, m)).catch(() => {});
+}
+async function friendInNow(code, conn, m) {
+  if (!m || typeof m !== 'object' || conn._idBad) return;
+  if (m.t === 'fhello') {
+    if (typeof m.pub === 'string' && m.pub.length < 200 && typeof m.n === 'string' && m.n.length < 64) {
+      if (conn.open) conn.send({ t: 'idproof', s: await signText(`concorde-id|${m.n}|${profile.code}|${code}`) });
+      const pin = pinOf(code);
+      if (pin && pin.p !== m.pub) return keyChanged(code, conn, m.pub, cleanName(m.name));
+      conn._theirPub = m.pub;
+      if (conn._idOk) return onFriendData(code, conn, m);
+      conn._pendHello = m; return;
+    }
+    // app antigo (sem chave): só aceita de quem ainda nunca mostrou chave
+    if (pinOf(code)) {
+      conn._idBad = true;
+      return idWarn(code, `⚠️ ${cleanName(m.name) || friendName(code)} apareceu com um Concorde antigo, sem a identidade dele. Pode ser alguém se passando por ele: nada foi enviado. Se for ele mesmo, peça pra atualizar.`);
+    }
+    conn._legacy = true;
+    return onFriendData(code, conn, m);
+  }
+  if (m.t === 'idproof') {
+    if (!conn._theirPub || !conn._idn || conn._idOk || typeof m.s !== 'string') return;
+    if (!(await verifyText(conn._theirPub, m.s, `concorde-id|${conn._idn}|${code}|${profile.code}`))) {
+      conn._idBad = true; return idWarn(code, `⚠️ Alguém tentou se passar por ${friendName(code)} e foi bloqueado.`);
+    }
+    if (!pinOf(code)) { pins[code] = { p: conn._theirPub, t: Date.now() }; save('idpins', pins); }
+    conn._idOk = true;
+    const h = conn._pendHello; conn._pendHello = null;
+    if (h) onFriendData(code, conn, h);
+    return;
+  }
+  if (!conn._idOk && !conn._legacy) return; // ainda sem identidade confirmada
+  if (m.t === 'msg' && !(await sigOk('msg', m.msg))) return;
+  if (m.t === 'op' && !(await sigOk('op', m.op))) return;
+  if (m.t === 'chan' && !(await sigOk('chan', m.channel))) return;
+  if (m.t === 'mod' && !(await sigOk('mod', m))) return;
+  if (m.t === 'sync') m = { ...m, channels: await sigFilter('chan', m.channels, 200), msgs: await sigFilter('msg', m.msgs, 600), ops: await sigFilter('op', m.ops, 2000) };
+  onFriendData(code, conn, m);
+}
 
 // ---------- saúde das conexões ----------
 // O navegador só deixa uma página ter ~500 conexões (RTCPeerConnection), e uma conexão só sai da conta depois de
@@ -1722,8 +1836,8 @@ setInterval(() => {
 function setupFriendConn(conn) {
   const code = codeOf(conn.peer);
   if (!code || code === profile.code) { conn.close(); return; }
-  conn.on('open', () => conn.send(fhelloMsg(code)));
-  conn.on('data', m => onFriendData(code, conn, m));
+  conn.on('open', () => idP().catch(() => {}).then(() => conn.open && conn.send(fhelloMsg(code, conn))));
+  conn.on('data', m => friendIn(code, conn, m));
   conn.on('close', () => {
     if (online.get(code)?.conn === conn) { online.delete(code); renderFriends(); renderRooms(); }
     if (requests.get(code)?.conn === conn) { requests.delete(code); renderFriends(); }
@@ -1848,7 +1962,7 @@ function addFriend(code, name, user) {
   if (req) {
     requests.delete(code);
     online.set(code, { conn: req.conn, name: req.name, user: req.user, theyAdded: true, lastSeen: Date.now(), room: null });
-    req.conn.send(fhelloMsg(code));
+    req.conn.send(fhelloMsg(code, req.conn));
     req.conn.send(statusMsg());
     req.conn.send(syncMsg(code));
     toast(`Você e ${req.name} agora são amigos!`);
@@ -2334,7 +2448,7 @@ $('srvHead').onclick = e => popMenu(e, [
       if (!n || !n.trim()) return;
       const c = cleanChannel({ id: randomCode(10), type: 'cat', name: n.toUpperCase(), by: profile.code, mod: profile.code, ts: Date.now(), upd: Date.now() });
       if (!c) return;
-      channels[c.id] = c; saveChannels(); gossip({ t: 'chan', channel: c }); renderNav();
+      channels[c.id] = c; saveChannels(); pubChan(c); renderNav();
     } },
     { label: '🛡️ Cargos', fn: openRoles },
     { label: '✏️ Renomear servidor', fn: () => rename(channels.server, 'Nome do servidor:') },
@@ -2364,7 +2478,7 @@ $('cmCreate').onclick = () => {
   if (!c) return toast('Digite o nome do canal.');
   $('chanModal').hidden = true;
   channels[c.id] = c; saveChannels();
-  gossip({ t: 'chan', channel: c });
+  pubChan(c);
   toast(`Canal ${type === 'text' ? '#' : '🔊 '}${c.name} criado! Aparece pra todos os amigos.`);
   if (type === 'text') openText(c.id); else joinRoom({ id: c.id, name: c.name }, []);
   renderNav();
@@ -2435,7 +2549,8 @@ const isCode = x => typeof x === 'string' && /^[A-Z0-9]{6}$/.test(x);
 function cleanChannel(c) {
   if (!c || typeof c.id !== 'string' || !/^[\w-]{1,20}$/.test(c.id)) return null;
   const base = { id: c.id, type: c.type, by: isCode(c.by) ? c.by : '', mod: isCode(c.mod) ? c.mod : '',
-                 ts: Number(c.ts) || 0, upd: Number(c.upd) || 0, deleted: !!c.deleted && !FIXED.has(c.id) };
+                 ts: Number(c.ts) || 0, upd: Number(c.upd) || 0, deleted: !!c.deleted && !FIXED.has(c.id),
+                 ...(typeof c.sg === 'string' && c.sg.length < 200 ? { sg: c.sg } : {}) };
   if (c.type === 'role') {
     const name = String(c.name || '').trim().slice(0, 40); if (!name) return null;
     return { ...base, name, color: /^#[0-9a-f]{6}$/i.test(c.color) ? c.color : '#99aab5', pos: Number(c.pos) || 0,
@@ -2484,10 +2599,12 @@ function mergeChannel(raw) {
   if (c.type === 'grant' && c.code === profile.code) applyServerFlags();
   return true;
 }
+// v42: canal/cargo/perfil novo ou mudado vai assinado
+async function pubChan(c) { await signObj('chan', c).catch(() => {}); saveChannels(); gossip({ t: 'chan', channel: c }); }
 function updateChannel(c, changes) {
   Object.assign(c, changes, { upd: Date.now(), mod: profile.code });
   channels[c.id] = c;
-  saveChannels(); gossip({ t: 'chan', channel: c });
+  saveChannels(); pubChan(c);
   fixView(); renderNav(); renderFriends();
   if (room) renderMembers();
 }
@@ -2554,7 +2671,7 @@ const modSeen = new Set();
 function sendMod(target, action, extra = {}) {
   if (!amAdmin()) return toast('Só o líder ou admins podem fazer isso.');
   const msg = { t: 'mod', id: randomCode(12), by: profile.code, target, action, ...extra };
-  onMod(msg, null);
+  signObj('mod', msg).catch(() => {}).then(() => onMod(msg, null));
 }
 function onMod(msg, fromCode) {
   if (!msg || typeof msg.id !== 'string' || msg.id.length > 20 || !isCode(msg.target) || modSeen.has(msg.id)) return;
@@ -2738,7 +2855,7 @@ $('rolesAdd').onclick = () => {
   const r = cleanChannel({ id: 'r-' + randomCode(8), type: 'role', name: n.trim(), color: '#99aab5', pos: (last?.pos ?? 0) + 1, hoist: false, admin: false,
                            by: profile.code, mod: profile.code, ts: Date.now(), upd: Date.now() });
   if (!r) return;
-  channels[r.id] = r; saveChannels(); gossip({ t: 'chan', channel: r });
+  channels[r.id] = r; saveChannels(); pubChan(r);
   openRoles(); renderFriends();
 };
 $('rolesClose').onclick = () => { $('rolesModal').hidden = true; };
@@ -3137,7 +3254,7 @@ $('peSave').onclick = () => {
   const n = cleanName($('peName').value.trim());
   if (n && n !== profile.name) {
     profile.name = n; me.name = n; save('me', profile);
-    for (const o of online.values()) if (o.conn.open) o.conn.send(fhelloMsg(codeOf(o.conn.peer)));
+    for (const o of online.values()) if (o.conn.open) o.conn.send(fhelloMsg(codeOf(o.conn.peer), o.conn));
     broadcast({ t: 'hello', name: profile.name, user: profile.user, muted: micMuted, since: room?.since });
     sendStatus();
   }
@@ -3169,7 +3286,7 @@ function cleanMsg(m) {
   const file = m.file ? cleanFile(m.file) : null;
   if (!text.trim() && !file) return null;
   const out = { id: m.id, ch: m.ch, from: m.from, name: cleanName(m.name) || m.from, user: cleanUser(m.user), text, file,
-                ts: Math.min(Number(m.ts) || 0, Date.now() + 60000) };
+                ts: Math.min(Number(m.ts) || 0, Date.now() + 60000), ...(typeof m.sg === 'string' && m.sg.length < 200 ? { sg: m.sg } : {}) };
   if (typeof m.reply === 'string' && /^\w{1,24}$/.test(m.reply)) out.reply = m.reply; // resposta a outra mensagem
   if (m.fwd) out.fwd = cleanName(m.fwd);                                              // encaminhada (nome do autor original)
   return out;
@@ -3200,7 +3317,8 @@ const opsFor = id => [...(opsIdx.get(id) || [])].map(k => ops[k]).filter(Boolean
 function cleanOp(o) {
   if (!o || !['react', 'pin', 'del', 'edit'].includes(o.k) || typeof o.t !== 'string' || !/^\w{1,24}$/.test(o.t)) return null;
   if (typeof o.ch !== 'string' || o.ch.length > 20 || !isCode(o.from)) return null;
-  const c = { k: o.k, t: o.t, ch: o.ch, from: o.from, on: !!o.on, upd: Math.min(Number(o.upd) || 0, Date.now() + 60000) };
+  const c = { k: o.k, t: o.t, ch: o.ch, from: o.from, on: !!o.on, upd: Math.min(Number(o.upd) || 0, Date.now() + 60000),
+             ...(typeof o.sg === 'string' && o.sg.length < 200 ? { sg: o.sg } : {}) };
   if (o.k === 'react') { c.e = String(o.e || '').slice(0, 16); if (!c.e) return null; }
   if (o.k === 'edit') c.text = String(o.text || '').slice(0, 2000);
   return c;
@@ -3219,8 +3337,9 @@ function mergeOp(raw) {
   ops[key] = o; idxOp(key, o); saveOpsSoon();
   return o;
 }
-function sendOp(o) {
+async function sendOp(o) {
   const op = mergeOp({ ...o, from: profile.code, upd: Date.now() }); if (!op) return;
+  await signObj('op', op).catch(() => {}); saveOpsSoon();
   if (isDm(op.ch)) { const p = online.get(dmPeer(op.ch)); if (p?.theyAdded && p.conn.open) p.conn.send({ t: 'op', op }); }
   else gossip({ t: 'op', op });
   applyOp(op);
@@ -3961,8 +4080,9 @@ function newMsg(extra) {
   return { id: randomCode(12) + Date.now().toString(36), ch: view.id, from: profile.code, name: profile.name, user: profile.user,
            text: '', ts: Date.now(), ...extra };
 }
-function postMsg(m) {
+async function postMsg(m) {
   addMsg(m);
+  await signObj('msg', m).catch(() => {}); saveMsgsSoon();
   if (isDm(m.ch)) {
     // privada: vai direto só pra pessoa; se estiver offline, chega quando vocês dois estiverem online
     const o = online.get(dmPeer(m.ch));
@@ -4490,7 +4610,7 @@ function onCallData(id, msg) {
     renderMembers();
   } else if (msg.t === 'mod') {
     // v37: pela call, o pedido vem direto de quem mandou (sendMod): só vale se "by" for mesmo essa pessoa
-    if (msg.by === codeOf(id)) onMod(msg, null);
+    if (msg.by === codeOf(id)) sigOk('mod', msg).then(ok => ok && onMod(msg, null));
   }
 }
 
@@ -5954,7 +6074,7 @@ async function sealVault() {
   const vk = load('vkey', null); if (!vk || !profile?.user) return;
   const key = await crypto.subtle.importKey('raw', unb64(vk.k), 'AES-GCM', false, ['encrypt']);
   const iv = crypto.getRandomValues(new Uint8Array(12));
-  const body = { me: profile, friends, userPrefs: load('userPrefs', {}), settings };
+  const body = { me: profile, friends, userPrefs: load('userPrefs', {}), settings, idkey: load('idkey', null), idpins: pins };
   const c = await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, new TextEncoder().encode(JSON.stringify(body)));
   const v = { u: profile.user, k: profile.code, s: vk.s, i: b64(iv), c: b64(c), upd: Date.now(), a: await authOf(vk.k) };
   save('vault', v);
@@ -6095,6 +6215,8 @@ async function loginWithPassword(u, pass, friendU) {
     if (Array.isArray(b.friends)) save('friends', b.friends);
     if (b.userPrefs && typeof b.userPrefs === 'object') save('userPrefs', b.userPrefs);
     if (b.settings && typeof b.settings === 'object') save('settings', Object.assign({}, settings, b.settings));
+    if (b.idkey?.pub && b.idkey?.jwk) save('idkey', b.idkey);
+    if (b.idpins && typeof b.idpins === 'object') save('idpins', b.idpins);
     save('vkey', r.vkey); save('vault', v);
     save('restoredAt', Date.now()); // amigos voltam sozinhos
     return load('me', null) ? 'ok' : 'grava';
