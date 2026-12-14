@@ -1025,7 +1025,7 @@
     <div class="lbl">Nome (como aparece pros outros)</div>
     <input id="peName" maxlength="24">
     <div class="lbl">Sobre mim</div>
-    <textarea id="peBio" maxlength="190" rows="3" placeholder="Ex: :steam: justinjjcn007 · Twitch: ..."></textarea>
+    <textarea id="peBio" maxlength="190" rows="3" placeholder="Ex: Steam: seunome · Twitch: ..."></textarea>
     <div class="lbl">Pronomes</div>
     <input id="pePron" maxlength="20" placeholder="Ex: Ele, Ela, Ele/Dele">
     <div class="lbl">Passatempo recente</div>
@@ -1151,7 +1151,7 @@
 
 <script>
 // aumente a cada atualização: os .exe dos amigos baixam sozinhos quando o número sobe
-const APP_VERSION = 38;
+const APP_VERSION = 39;
 const $ = id => document.getElementById(id);
 const PREFIX = 'telacall-v1-';
 const ICE = { iceServers: [
@@ -2371,7 +2371,7 @@ $('cmCreate').onclick = () => {
 // Canais iniciais iguais em todos os PCs (mesmos ids), copiados do Discord da FAMILIA ADVOLISEIROS.
 // Mudanças (renomear/apagar) valem pela mais recente (campo upd).
 const FIXED = new Set(['geral', 'voz-geral', 'server']);
-const OWNER = 'PHG98Y'; // o líder do servidor (Justin): sempre pode tudo
+const OWNER = 'PHG98Y'; // o líder do servidor: sempre pode tudo
 // fundos de perfil (o "cósmico" é igual ao roxo com estrelas do Discord)
 const STARS = 'radial-gradient(1px 1px at 12% 22%,#fffc 50%,transparent 52%),radial-gradient(1.5px 1.5px at 78% 14%,#fff 50%,transparent 52%),' +
   'radial-gradient(1px 1px at 38% 68%,#fffb 50%,transparent 52%),radial-gradient(1px 1px at 88% 58%,#fffa 50%,transparent 52%),' +
@@ -5770,7 +5770,7 @@ async function restoreAccount() {
   showRestoreOption(data); // não deu pra gravar sozinho: deixa o botão na tela de boas-vindas
   return false;
 }
-// tela de boas-vindas: "Entrar como Dr. Camelô" (cópia do PC) e "Importar minha conta" (arquivo)
+// tela de boas-vindas: "Entrar como <nome>" (cópia do PC) e "Importar minha conta" (arquivo)
 function showRestoreOption(data) {
   const box = $('restoreBox'); box.innerHTML = '';
   if (data) {
