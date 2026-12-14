@@ -961,7 +961,7 @@
   <div class="card">
     <b style="font-size:18px" id="pmTitle">🔑 Crie uma senha pra sua conta</b>
     <div class="st" style="font-size:13px;color:#b5bac1">Se um dia o Concorde abrir sem a sua conta (PC formatado, outro PC...), é só clicar em <b>Entrar</b> e digitar seu usuário e esta senha. Amigos e servidores voltam.</div>
-    <input id="pmPass" type="password" maxlength="64" placeholder="Senha (mínimo 4)" autocomplete="new-password">
+    <input id="pmPass" type="password" maxlength="64" placeholder="Senha (mínimo 8)" autocomplete="new-password">
     <input id="pmPass2" type="password" maxlength="64" placeholder="Repita a senha" autocomplete="new-password">
     <div class="pmB"><button id="pmLater">Depois</button><button id="pmSave" class="primary">Salvar senha</button></div>
   </div>
@@ -1151,7 +1151,7 @@
 
 <script>
 // aumente a cada atualização: os .exe dos amigos baixam sozinhos quando o número sobe
-const APP_VERSION = 40;
+const APP_VERSION = 41;
 const $ = id => document.getElementById(id);
 const PREFIX = 'telacall-v1-';
 const ICE = { iceServers: [
@@ -1382,11 +1382,14 @@ $('btnStart').onclick = async () => {
   const u = cleanUser($('setupUser').value);
   if (!u) return toast('Usuário: 3 a 20 letras minúsculas ou números, sem espaço.');
   const pass = $('setupPass').value;
-  if (pass.length < 4) return toast('Crie uma senha com pelo menos 4 caracteres.');
+  if (!pass) return toast('Digite uma senha.');
   // é o usuário de uma conta salva (neste PC ou na nuvem): entra nela, com os mesmos amigos e mensagens
   const saved = savedAccount || await fetchBackup();
   let sm = null; try { sm = saved && JSON.parse(saved[KEY + '-me']); } catch {}
   if (sm?.user === u && sm.code) {
+    // v41: a conta salva tem senha: precisa ser a certa
+    let svk = null; try { svk = JSON.parse(saved[KEY + '-vkey']); } catch {}
+    if (svk && (await makeVKey(pass, unb64(svk.s))).k !== svk.k) return toast('Senha errada para @' + u + '.');
     if (cleanName(n) !== sm.name) { sm.name = cleanName(n); saved[KEY + '-me'] = JSON.stringify(sm); }
     if (!saved[KEY + '-vkey']) saved[KEY + '-vkey'] = JSON.stringify(await makeVKey(pass));
     if (applyBackup(saved)) { toast(`Bem-vindo de volta, ${sm.name}!`); return setTimeout(() => location.reload(), 500); }
@@ -1398,6 +1401,7 @@ $('btnStart').onclick = async () => {
     toast(`@${u} já existe. Se for você, entre com sua senha.`);
     return showLogin(u);
   }
+  if (pass.length < MIN_PASS) return toast('Crie uma senha com pelo menos ' + MIN_PASS + ' caracteres.');
   profile = { code: randomCode(), name: cleanName(n), user: u };
   save('me', profile);
   save('vkey', await makeVKey(pass));
@@ -5745,7 +5749,15 @@ function backupAccount(leaving, now, extra) {
   }
   if (!data[KEY + '-me']) return Promise.resolve();
   const url = '/api/backup?user=' + encodeURIComponent(profile.user || '') + (now ? '&agora=1' : '') + (extra ? '&' + extra + '=1' : '');
-  return isExeP.then(exe => exe && fetch(url, { method: 'POST', headers: { 'X-TelaCall': '1', 'Content-Type': 'application/json' }, body: JSON.stringify(data), keepalive: leaving && JSON.stringify(data).length < 60000 }).catch(() => {}));
+  return isExeP.then(async exe => {
+    if (!exe) return;
+    await fetch(url, { method: 'POST', headers: { 'X-TelaCall': '1', 'Content-Type': 'application/json' }, body: JSON.stringify(data), keepalive: leaving && JSON.stringify(data).length < 60000 }).catch(() => {});
+    // v41: a do OneDrive vai criptografada com a senha (launcher 18 em diante não grava mais a conta em texto puro lá)
+    if (extra || leaving) return;
+    const env = await sealBackup(data).catch(() => null);
+    if (env) await fetch('/api/backup?nuvem=1&user=' + encodeURIComponent(profile.user || '') + (now ? '&agora=1' : ''),
+      { method: 'POST', headers: { 'X-TelaCall': '1', 'Content-Type': 'application/json' }, body: JSON.stringify(env) }).catch(() => {});
+  });
 }
 // contas guardadas neste PC / no OneDrive (pra tela de entrar)
 async function savedAccounts() {
@@ -5756,7 +5768,7 @@ async function savedAccounts() {
     for (const a of (Array.isArray(list) ? list : []).sort((a, b) => b.t - a.t)) {
       try {
         const d = await (await fetch('/api/backup?user=' + encodeURIComponent(a.user), { headers: { 'X-TelaCall': '1' }, cache: 'no-store' })).json();
-        const me = JSON.parse(d[KEY + '-me']);
+        const me = isEnv(d) ? { code: d.k, user: d.u, name: d.n } : JSON.parse(d[KEY + '-me']);
         if (!me?.code || seen.has(me.code)) continue; // mudou de @: fica só a mais nova
         seen.add(me.code); out.push({ user: a.user, me, data: d });
       } catch {}
@@ -5845,7 +5857,7 @@ function showRestoreOption(data) {
       const t = el('div'); t.append(el('b', '', a.me.name || a.user), el('span', '', '@' + (a.me.user || a.user))); b.appendChild(t);
       b.onclick = () => {
         let vk = null; try { vk = JSON.parse(a.data[KEY + '-vkey']); } catch {}
-        if (!vk) { if (applyBackup(a.data)) location.reload(); return; } // conta antiga sem senha: entra direto
+        if (!vk && !isEnv(a.data)) { if (applyBackup(a.data)) location.reload(); return; } // conta antiga sem senha: entra direto
         showLogin(a.me.user || a.user);
       };
       wrap.appendChild(b);
@@ -5860,18 +5872,27 @@ function showRestoreOption(data) {
 $('importFile').onchange = async () => {
   const f = $('importFile').files[0]; $('importFile').value = ''; if (!f) return;
   try {
-    const data = JSON.parse(await f.text());
+    let data = JSON.parse(await f.text());
+    if (isEnv(data)) {
+      const pass = prompt('Senha da conta @' + data.u + ':');
+      if (!pass) return;
+      data = await openEnv(data, pass);
+      if (!data) return toast('Senha errada.');
+    }
     if (!data[KEY + '-me']) return toast('Esse arquivo não é uma conta do Concorde.');
     if (applyBackup(data)) { toast('Conta importada!'); setTimeout(() => location.reload(), 600); }
     else toast('Não consegui gravar a conta.');
   } catch { toast('Não consegui ler esse arquivo.'); }
 };
 // exportar a conta num arquivo (pra guardar antes de formatar ou levar pra outro PC)
-function exportAccount() {
+async function exportAccount() {
   const data = {};
   for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k === KEY + '-me' || (k.startsWith(KEY + '-') && !k.slice(KEY.length + 1).includes('-'))) data[k] = localStorage.getItem(k); }
+  // v41: com senha, o arquivo sai criptografado (só abre com a senha); sem a chave dentro
+  const env = await sealBackup(data).catch(() => null);
+  if (!env && !confirm('Sua conta ainda não tem senha, então o arquivo vai sem proteção: quem pegar ele entra na sua conta. Salvar assim mesmo?')) return;
   const a = document.createElement('a');
-  a.href = URL.createObjectURL(new Blob([JSON.stringify(data)], { type: 'application/json' }));
+  a.href = URL.createObjectURL(new Blob([JSON.stringify(env || data)], { type: 'application/json' }));
   a.download = `concorde-conta-${profile.user || profile.code}.json`;
   a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
   toast('📦 Conta salva no arquivo. Guarde num lugar seguro (pendrive, nuvem).');
@@ -5894,8 +5915,40 @@ async function makeVKey(pass, salt) {
   salt = salt || crypto.getRandomValues(new Uint8Array(16));
   return { s: b64(salt), k: b64(await crypto.subtle.exportKey('raw', await passKey(pass, salt))) };
 }
+const MIN_PASS = 8; // v41 (antes 4). Quem já tem senha curta continua entrando, mas o app pede pra trocar
+// v41: "prova de senha". Do segredo da senha sai uma segunda chave (a), que não abre o cofre. Quem guarda cofres
+// só entrega a quem provar que sabe a senha (HMAC de um número novo a cada pedido). Antes entregava pra qualquer um,
+// que podia tentar senhas no próprio PC sem limite.
+async function authOf(rawB64) {
+  const k = await crypto.subtle.importKey('raw', unb64(rawB64), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
+  return b64(await crypto.subtle.sign('HMAC', k, new TextEncoder().encode('concorde-auth-v1')));
+}
+async function proofOf(aB64, nonceB64) {
+  const k = await crypto.subtle.importKey('raw', unb64(aB64), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
+  return b64(await crypto.subtle.sign('HMAC', k, unb64(nonceB64)));
+}
 const cleanVault = v => v && typeof v === 'object' && cleanUser(v.u) && /^[A-Z0-9]{6}$/.test(v.k) && typeof v.s === 'string' && typeof v.i === 'string'
-  && typeof v.c === 'string' && v.c.length < 200000 ? { u: v.u, k: v.k, s: v.s.slice(0, 64), i: v.i.slice(0, 64), c: v.c, upd: Number(v.upd) || 0 } : null;
+  && typeof v.c === 'string' && v.c.length < 200000 ? { u: v.u, k: v.k, s: v.s.slice(0, 64), i: v.i.slice(0, 64), c: v.c, upd: Number(v.upd) || 0,
+    ...(typeof v.a === 'string' && v.a.length <= 64 ? { a: v.a } : {}) } : null;
+// v41: cópia da conta criptografada com a senha (vai pro OneDrive e no arquivo exportado). Nome, @ e código ficam
+// visíveis só pra mostrar "Entrar como ..."; o resto (amigos, mensagens, chave) só abre com a senha.
+async function sealBackup(data) {
+  const vk = load('vkey', null); if (!vk || !profile) return null;
+  const key = await crypto.subtle.importKey('raw', unb64(vk.k), 'AES-GCM', false, ['encrypt']);
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const c = await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, new TextEncoder().encode(JSON.stringify(data)));
+  return { 'tc-enc': 1, u: profile.user, k: profile.code, n: profile.name, s: vk.s, i: b64(iv), c: b64(c), t: Date.now() };
+}
+const isEnv = d => d && typeof d === 'object' && d['tc-enc'] === 1 && typeof d.s === 'string' && typeof d.c === 'string';
+async function openEnv(d, pass) {
+  try {
+    const key = await passKey(pass, unb64(d.s));
+    const data = JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: unb64(d.i) }, key, unb64(d.c))));
+    if (!data?.[KEY + '-me']) return null;
+    data[KEY + '-vkey'] = JSON.stringify({ s: d.s, k: b64(await crypto.subtle.exportKey('raw', key)) });
+    return data;
+  } catch { return null; }
+}
 function scheduleVault() { clearTimeout(vaultTimer); vaultTimer = setTimeout(() => sealVault().catch(() => {}), 3000); }
 async function sealVault() {
   const vk = load('vkey', null); if (!vk || !profile?.user) return;
@@ -5903,7 +5956,7 @@ async function sealVault() {
   const iv = crypto.getRandomValues(new Uint8Array(12));
   const body = { me: profile, friends, userPrefs: load('userPrefs', {}), settings };
   const c = await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, new TextEncoder().encode(JSON.stringify(body)));
-  const v = { u: profile.user, k: profile.code, s: vk.s, i: b64(iv), c: b64(c), upd: Date.now() };
+  const v = { u: profile.user, k: profile.code, s: vk.s, i: b64(iv), c: b64(c), upd: Date.now(), a: await authOf(vk.k) };
   save('vault', v);
   for (const o of online.values()) if (o.conn.open) o.conn.send({ t: 'vault', v });
 }
@@ -5931,8 +5984,36 @@ function vaultsFor(u) {
   return list.slice(-6);
 }
 // responde quem pede a conta de alguém (tela de entrar em outro PC)
+// v41: manda um desafio; só entrega o cofre a quem provar a senha. Cofres antigos (sem "a", de quem ainda não
+// atualizou) continuam indo como antes, até o dono abrir o Concorde novo e eles serem trocados sozinhos.
+const vaultFails = {}; // usuário -> horários de provas erradas (limite: 10 por hora)
 function answerVault(conn) {
-  conn.on('open', () => { conn.send({ t: 'vaultres', list: vaultsFor(cleanUser(conn.metadata?.user)) }); setTimeout(() => conn.close(), 4000); });
+  const u = cleanUser(conn.metadata?.user);
+  const list = u ? vaultsFor(u) : [];
+  const legacy = list.filter(v => !v.a);
+  conn.on('open', () => {
+    if (conn.metadata?.v !== 2) { conn.send({ t: 'vaultres', list: legacy }); return setTimeout(() => conn.close(), 4000); } // app antigo
+    const nonce = b64(crypto.getRandomValues(new Uint8Array(16)));
+    conn.send({ t: 'vaultchal', n: nonce, salts: [...new Set(list.filter(v => v.a).map(v => v.s))].slice(0, 6) });
+    let answered = false;
+    conn.on('data', async m => {
+      if (answered || m?.t !== 'vaultproof' || typeof m.p !== 'object' || !m.p) return;
+      answered = true;
+      const now = Date.now(), f = (vaultFails[u] = (vaultFails[u] || []).filter(t => now - t < 3600000));
+      const out = [...legacy];
+      if (f.length < 10) {
+        let ok = false;
+        for (const v of list.filter(v => v.a)) {
+          const p = m.p[v.s];
+          if (typeof p === 'string' && p === await proofOf(v.a, nonce).catch(() => '')) { out.push(v); ok = true; }
+        }
+        if (!ok && list.some(v => v.a)) f.push(now);
+      }
+      conn.send({ t: 'vaultres', list: out });
+      setTimeout(() => conn.close(), 3000);
+    });
+    setTimeout(() => conn.close(), 20000);
+  });
   conn.on('error', () => {});
 }
 // conexão provisória antes de ter conta (pra procurar usuário e pedir a conta)
@@ -5959,11 +6040,18 @@ async function loginWithPassword(u, pass, friendU) {
   let saved = await fetchBackup();
   let sm = null; try { sm = saved && JSON.parse(saved[KEY + '-me']); } catch {}
   if (sm?.user !== u) { const a = (await savedAccounts()).find(x => x.me.user === u || x.user === u); if (a) { saved = a.data; sm = a.me; } }
+  if (sm?.user === u && isEnv(saved)) {
+    const data = await openEnv(saved, pass);
+    if (!data) return 'senha';
+    if (pass.length < MIN_PASS) data[KEY + '-weakPass'] = 'true';
+    return applyBackup(data) ? 'ok' : 'grava';
+  }
   if (sm?.user === u) {
     let vk = null; try { vk = JSON.parse(saved[KEY + '-vkey']); } catch {}
     const good = vk ? (await makeVKey(pass, unb64(vk.s))).k === vk.k : true;
     if (!good) return 'senha';
     if (!vk) saved[KEY + '-vkey'] = JSON.stringify(await makeVKey(pass));
+    if (pass.length < MIN_PASS) saved[KEY + '-weakPass'] = 'true';
     return applyBackup(saved) ? 'ok' : 'grava';
   }
   // 2) pede pra quem estiver online: o próprio usuário (se o outro PC estiver ligado), o dono do servidor e o amigo indicado
@@ -5973,11 +6061,24 @@ async function loginWithPassword(u, pass, friendU) {
   const got = [];
   await new Promise(res => {
     let left = targets.length; const done = () => { if (--left <= 0) { clearTimeout(t); res(); } };
-    const t = setTimeout(res, 12000);
+    const t = setTimeout(res, 20000);
+    const proofs = {}; // sal -> chave de prova (PBKDF2 é lento: calcula uma vez por sal)
     for (const id of targets) {
-      const c = p.connect(id, { reliable: true, metadata: { kind: 'vault', user: u } });
+      const c = p.connect(id, { reliable: true, metadata: { kind: 'vault', user: u, v: 2 } });
       let fin = false; const end = () => { if (!fin) { fin = true; done(); } };
-      c.on('data', m => { if (m?.t === 'vaultres' && Array.isArray(m.list)) for (const v of m.list.slice(0, 10)) { const cv = cleanVault(v); if (cv && cv.u === u) got.push(cv); } end(); });
+      c.on('data', async m => {
+        if (m?.t === 'vaultchal' && typeof m.n === 'string' && Array.isArray(m.salts)) {
+          const p2 = {};
+          for (const sl of m.salts.slice(0, 6)) {
+            if (typeof sl !== 'string') continue;
+            try {
+              proofs[sl] = proofs[sl] || authOf((await makeVKey(pass, unb64(sl))).k);
+              p2[sl] = await proofOf(await proofs[sl], m.n);
+            } catch {}
+          }
+          return c.send({ t: 'vaultproof', p: p2 });
+        }
+        if (m?.t === 'vaultres' && Array.isArray(m.list)) for (const v of m.list.slice(0, 10)) { const cv = cleanVault(v); if (cv && cv.u === u) got.push(cv); } end(); });
       c.on('close', end); c.on('error', end);
       setTimeout(() => { if (!c.open) end(); }, 6000); // ninguém com esse endereço online
     }
@@ -5989,6 +6090,7 @@ async function loginWithPassword(u, pass, friendU) {
     const r = await openVault(v, pass);
     if (!r) continue;
     const b = r.body;
+    if (pass.length < MIN_PASS) save('weakPass', true);
     save('me', { code: b.me.code, name: cleanName(b.me.name), user: cleanUser(b.me.user) || u });
     if (Array.isArray(b.friends)) save('friends', b.friends);
     if (b.userPrefs && typeof b.userPrefs === 'object') save('userPrefs', b.userPrefs);
@@ -6011,16 +6113,22 @@ $('pmLater').onclick = () => { $('passModal').hidden = true; };
 $('pmPass2').addEventListener('keydown', e => { if (e.key === 'Enter') $('pmSave').click(); });
 $('pmSave').onclick = async () => {
   const a = $('pmPass').value, b = $('pmPass2').value;
-  if (a.length < 4) return toast('A senha precisa ter pelo menos 4 caracteres.');
+  if (a.length < MIN_PASS) return toast('A senha precisa ter pelo menos ' + MIN_PASS + ' caracteres.');
   if (a !== b) return toast('As duas senhas não são iguais.');
   save('vkey', await makeVKey(a));
+  try { localStorage.removeItem(KEY + '-weakPass'); } catch {}
   await sealVault().catch(() => {});
-  backupAccount(false);
+  backupAccount(false, true);
   $('passModal').hidden = true;
   toast('🔑 Senha salva! Agora dá pra entrar com @' + profile.user + ' e essa senha em qualquer PC.');
 };
 // conta antiga sem senha: pede pra criar (uma vez a cada vez que abre)
-function askPasswordOnce() { if (!perfil && profile && !load('vkey', null)) openPassModal(); }
+function askPasswordOnce() {
+  if (perfil || !profile) return;
+  if (!load('vkey', null)) return openPassModal();
+  // v41: entrou com uma senha curta (menos de 8): pede pra trocar
+  if (load('weakPass', false)) { openPassModal(); $('pmTitle').textContent = '🔑 Sua senha é curta: troque por uma de 8 ou mais'; }
+}
 
 // Ao abrir: junta a cópia do PC com o que o navegador lembra. O navegador do app às vezes "esquece" uma parte
 // (amigos, conversas) quando o PC desliga; aqui tudo que só existe na cópia volta, sem apagar nada novo.

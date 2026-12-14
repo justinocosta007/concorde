@@ -35,8 +35,30 @@ static class Program
     static readonly string CloudDir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "Concorde");
     static string AccountUser(string u) { return u != null && Regex.IsMatch(u, "^[a-z0-9]{3,20}$") ? u : null; }
     // a cópia é desta conta? (olha o usuário dentro do "tc-me", não o dos cofres dos amigos)
+    // ---------- launcher 18: cópias da conta protegidas ----------
+    // As cópias DESTE PC ficam criptografadas pelo Windows (DPAPI): só o seu usuário do Windows abre (o Concorde
+    // continua restaurando sozinho). As do OneDrive vão criptografadas com a SENHA da conta pelo próprio app
+    // ("tc-enc"); sem a senha não servem pra nada. Arquivos antigos (texto puro) continuam sendo lidos.
+    const string Dpapi = "DPAPI1:";
+    static readonly byte[] DpapiExtra = Encoding.UTF8.GetBytes("Concorde-conta");
+    static string ReadAcc(string path)
+    {
+        string t = File.ReadAllText(path, Encoding.UTF8);
+        if (!t.StartsWith(Dpapi)) return t;
+        byte[] b = System.Security.Cryptography.ProtectedData.Unprotect(Convert.FromBase64String(t.Substring(Dpapi.Length)), DpapiExtra,
+            System.Security.Cryptography.DataProtectionScope.CurrentUser);
+        return Encoding.UTF8.GetString(b);
+    }
+    static void WriteLocal(string path, string json)
+    {
+        byte[] b = System.Security.Cryptography.ProtectedData.Protect(Encoding.UTF8.GetBytes(json), DpapiExtra,
+            System.Security.Cryptography.DataProtectionScope.CurrentUser);
+        SafeWrite(path, Dpapi + Convert.ToBase64String(b));
+    }
+    static bool IsEnvelope(string json) { return json.StartsWith("{\"tc-enc\":"); }
     static bool IsAccountOf(string json, string user)
     {
+        if (IsEnvelope(json)) return json.Contains("\"u\":\"" + user + "\"");
         int i = json.IndexOf("\"tc-me\":\""); if (i < 0) return false;
         int end = json.IndexOf("}\"", i); if (end < 0) end = json.Length;
         return json.IndexOf("\\\"user\\\":\\\"" + user + "\\\"", i, end - i) >= 0;
@@ -71,8 +93,8 @@ static class Program
         {
             string dir = Path.Combine(DataRoot, "historico");
             string f = Path.Combine(dir, (user ?? "conta") + "-" + DateTime.Now.ToString("yyyy-MM-dd") + ".json");
-            if (File.Exists(f) && new FileInfo(f).Length > json.Length) return; // a do dia que tem mais coisa fica
-            SafeWrite(f, json);
+            if (File.Exists(f) && ReadAcc(f).Length > json.Length) return; // a do dia que tem mais coisa fica
+            WriteLocal(f, json);
             foreach (var old in Directory.GetFiles(dir, "*.json"))
                 if ((DateTime.Now - File.GetLastWriteTime(old)).TotalDays > 14) File.Delete(old);
         }
@@ -95,11 +117,11 @@ static class Program
         try
         {
             if (!File.Exists(file)) return null;
-            string old = File.ReadAllText(file, Encoding.UTF8);
+            string old = ReadAcc(file);
             if (CodeOf(old) != CodeOf(json) || json.Length >= old.Length / 2) { shrinkSince = DateTime.MinValue; return null; }
             if (shrinkSince == DateTime.MinValue) shrinkSince = DateTime.Now;
             if ((DateTime.Now - shrinkSince).TotalMinutes < 60) return "nova " + json.Length + " bytes, guardada " + old.Length + " bytes";
-            SafeWrite(Path.Combine(DataRoot, "guardadas", "conta-" + DateTime.Now.ToString("yyyyMMdd-HHmmss") + ".json"), old);
+            WriteLocal(Path.Combine(DataRoot, "guardadas", "conta-" + DateTime.Now.ToString("yyyyMMdd-HHmmss") + ".json"), old);
             Log("backup menor aceito depois de 1 h; a cópia grande ficou em guardadas\\");
             shrinkSince = DateTime.MinValue;
             return null;
@@ -116,7 +138,7 @@ static class Program
             Directory.CreateDirectory(dir);
             var list = Directory.GetFiles(dir, "conta-*.json"); Array.Sort(list);
             if (!force && list.Length > 0 && (DateTime.Now - File.GetLastWriteTime(list[list.Length - 1])).TotalMinutes < 30) return;
-            SafeWrite(Path.Combine(dir, "conta-" + DateTime.Now.ToString(force ? "yyyyMMdd-HHmmss" : "yyyyMMdd-HHmm") + ".json"), File.ReadAllText(file, Encoding.UTF8));
+            SafeWrite(Path.Combine(dir, "conta-" + DateTime.Now.ToString(force ? "yyyyMMdd-HHmmss" : "yyyyMMdd-HHmm") + ".json"), File.ReadAllText(file, Encoding.UTF8)); // cópia do arquivo como está (já protegido)
             list = Directory.GetFiles(dir, "conta-*.json"); Array.Sort(list);
             for (int i = 0; i < list.Length - 12; i++) try { File.Delete(list[i]); } catch { }
         }
@@ -456,14 +478,38 @@ static class Program
                     {
                         string json;
                         using (var r = new StreamReader(c.Request.InputStream, Encoding.UTF8)) json = r.ReadToEnd();
-                        if (json.Length > 20 && json.Length < 30000000 && json.StartsWith("{") && json.TrimEnd().EndsWith("}") && json.Contains("\"tc-me\"") && CodeOf(json) != null)
+                        if (c.Request.QueryString["nuvem"] == "1")
+                        {
+                            // a cópia do OneDrive, já criptografada com a senha pelo app
+                            if (user != null && json.Length < 40000000 && IsEnvelope(json) && json.TrimEnd().EndsWith("}") && IsAccountOf(json, user))
+                            {
+                                bool now = c.Request.QueryString["agora"] == "1";
+                                lock (backupLock)
+                                {
+                                    try
+                                    {
+                                        string cu = Path.Combine(CloudDir, @"contas\" + user + ".json");
+                                        if (now || !File.Exists(cu) || !IsEnvelope(File.ReadAllText(cu, Encoding.UTF8)) || (DateTime.Now - File.GetLastWriteTime(cu)).TotalMinutes >= 10)
+                                        {
+                                            SafeWrite(cu, json);
+                                            // a conta.json da nuvem: só se for desta conta (ou não existir / for antiga sem proteção)
+                                            if (!File.Exists(cloud) || IsAccountOf(ReadAcc(cloud), user) || !IsEnvelope(File.ReadAllText(cloud, Encoding.UTF8))) SafeWrite(cloud, json);
+                                        }
+                                    }
+                                    catch (Exception e) { Log("cópia do OneDrive falhou: " + e.Message); }
+                                }
+                                body = Encoding.UTF8.GetBytes("{\"ok\":true}");
+                            }
+                            else body = Encoding.UTF8.GetBytes("{\"ok\":false}");
+                        }
+                        else if (json.Length > 20 && json.Length < 30000000 && json.StartsWith("{") && json.TrimEnd().EndsWith("}") && json.Contains("\"tc-me\"") && CodeOf(json) != null)
                         {
                             bool now = c.Request.QueryString["agora"] == "1";
                             lock (backupLock)
                             if (c.Request.QueryString["guardar"] == "1")
                             {
                                 // antes de voltar pra uma cópia antiga: a de agora fica em guardadas\ (dá pra desfazer)
-                                SafeWrite(Path.Combine(DataRoot, "guardadas", "conta-" + DateTime.Now.ToString("yyyyMMdd-HHmmss") + ".json"), json);
+                                WriteLocal(Path.Combine(DataRoot, "guardadas", "conta-" + DateTime.Now.ToString("yyyyMMdd-HHmmss") + ".json"), json);
                                 body = Encoding.UTF8.GetBytes("{\"ok\":true}");
                             }
                             else
@@ -481,13 +527,15 @@ static class Program
                                 {
                                     Generation(file);
                                     if (File.Exists(file)) { try { File.Copy(file, Path.Combine(DataRoot, "conta.anterior.json"), true); } catch { } }
-                                    SafeWrite(file, json);
-                                    if (user != null) SafeWrite(Path.Combine(DataRoot, @"contas\" + user + ".json"), json);
+                                    WriteLocal(file, json);
+                                    if (user != null) WriteLocal(Path.Combine(DataRoot, @"contas\" + user + ".json"), json);
                                     DailyCopy(json, user);
                                     // a da nuvem é atualizada no máximo a cada 10 min (pra não ficar sincronizando o tempo todo); ao sair, na hora
                                     try
                                     {
-                                        if (now || !File.Exists(cloud) || (DateTime.Now - File.GetLastWriteTime(cloud)).TotalMinutes >= 10)
+                                        // launcher 18: conta com senha NÃO vai mais em texto puro pro OneDrive (o app manda a versão
+                                        // criptografada com ?nuvem=1). Só conta sem senha continua indo como antes.
+                                        if (!json.Contains("\"tc-vkey\"") && (now || !File.Exists(cloud) || (DateTime.Now - File.GetLastWriteTime(cloud)).TotalMinutes >= 10))
                                         {
                                             SafeWrite(cloud, json);
                                             if (user != null) SafeWrite(Path.Combine(CloudDir, @"contas\" + user + ".json"), json);
@@ -505,7 +553,7 @@ static class Program
                         // saiu da conta: não entra mais sozinho nela (a cópia em contas\ continua)
                         // só apaga se a cópia for mesmo da conta que saiu (outra conta ou perfil de teste não apaga a de ninguém)
                         lock (backupLock)
-                            foreach (var f in new[] { file, cloud }) try { if (File.Exists(f) && user != null && IsAccountOf(File.ReadAllText(f, Encoding.UTF8), user)) File.Delete(f); } catch { }
+                            foreach (var f in new[] { file, cloud }) try { if (File.Exists(f) && user != null && IsAccountOf(ReadAcc(f), user)) File.Delete(f); } catch { }
                         body = Encoding.UTF8.GetBytes("{\"ok\":true}");
                     }
                     else
@@ -515,7 +563,7 @@ static class Program
                         else src = File.Exists(file) ? file : File.Exists(cloud) ? cloud : null; // a cópia do PC; se não tiver (PC formatado), a da nuvem
                         lock (backupLock)
                         {
-                            try { body = src != null ? File.ReadAllBytes(src) : Encoding.UTF8.GetBytes("{}"); }
+                            try { body = src != null ? Encoding.UTF8.GetBytes(ReadAcc(src)) : Encoding.UTF8.GetBytes("{}"); }
                             catch { body = Encoding.UTF8.GetBytes("{}"); }
                         }
                     }
@@ -551,7 +599,7 @@ static class Program
                         // só as pastas do histórico e só nome de arquivo simples (nada de "..\")
                         var m = Regex.Match(f, @"^(historico|geracoes|guardadas)/([\w.-]+\.json)$");
                         string p = m.Success ? Path.Combine(DataRoot, m.Groups[1].Value, m.Groups[2].Value) : null;
-                        lock (backupLock) body = p != null && File.Exists(p) ? File.ReadAllBytes(p) : Encoding.UTF8.GetBytes("{}");
+                        lock (backupLock) body = p != null && File.Exists(p) ? Encoding.UTF8.GetBytes(ReadAcc(p)) : Encoding.UTF8.GetBytes("{}");
                     }
                     c.Response.ContentType = "application/json; charset=utf-8";
                     c.Response.Headers["Cache-Control"] = "no-store";

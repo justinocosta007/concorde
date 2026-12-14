@@ -61,7 +61,7 @@ $w.Write($png); $w.Flush()
 # - versão do app: "const APP_VERSION = N;" no TelaCall.html (aumente a cada atualização)
 # - versão do .exe: $LauncherVersion abaixo (aumente só quando mudar o Launcher.cs)
 # - endereço de onde os apps buscam a versão nova: fonte\update-url.txt (o link do GitHub Pages)
-$LauncherVersion = 17
+$LauncherVersion = 18
 $html = [System.IO.File]::ReadAllText("$root\TelaCall.html")
 if ($html -notmatch 'const APP_VERSION = (\d+);') { throw "TelaCall.html sem APP_VERSION" }
 $appVersion = [int]$Matches[1]
@@ -85,7 +85,7 @@ $exe = "$root\Concorde.exe"
 if ($Stage -ne 'site') {
   & $csc /nologo /target:winexe /optimize+ /out:"$exe" /win32icon:"$src\TelaCall.ico" `
     /resource:"$root\TelaCall.html,TelaCall.html" /resource:"$src\TelaCall.ico,Concorde.ico" `
-    /r:System.Windows.Forms.dll /r:System.Drawing.dll /r:System.Management.dll /r:Microsoft.CSharp.dll /r:System.Core.dll `
+    /r:System.Windows.Forms.dll /r:System.Drawing.dll /r:System.Management.dll /r:Microsoft.CSharp.dll /r:System.Core.dll /r:System.Security.dll `
     "$src\Launcher.cs" "$src\AppAudio.cs" "$src\Activity.cs" "$src\Setup.cs" "$src\Config.cs"
   if ($LASTEXITCODE -ne 0) { throw "falhou a compilação" }
   Write-Host "OK: $exe (app v$appVersion, exe v$LauncherVersion)"
