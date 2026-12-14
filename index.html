@@ -1140,6 +1140,8 @@
         <div class="tog"><div><b>Atualização</b><div class="tip" id="sysInfo"></div></div><button id="btnCheckUpd" style="white-space:nowrap;flex-shrink:0">🔄 Buscar atualização</button></div>
         <div class="tog"><div><b>Conexão</b><div class="tip" id="netInfo"></div></div><button id="btnReconnect" style="white-space:nowrap;flex-shrink:0">🔌 Reconectar tudo</button></div>
         <div class="tog"><div><b>Relay</b><div class="tip" id="relayInfo"></div></div><button id="btnRelay" style="white-space:nowrap;flex-shrink:0">🛰️ Configurar relay</button></div>
+        <div class="tog"><div><b>Esconder meu IP</b><div class="tip">Tudo passa pelo relay: ninguém (nem amigos) vê o seu IP. Precisa de um relay configurado. A voz e a tela podem ficar um pouco mais lentas.</div></div><input type="checkbox" class="tsw" id="sHideIp"></div>
+        <div class="tog"><div><b>Diagnóstico</b><div class="tip">Como está a sua conexão com cada pessoa (direto ou relay, ping, perda). Sem mensagens, nomes ou senhas: dá pra mandar pra quem for ajudar.</div></div><button id="btnDiag" style="white-space:nowrap;flex-shrink:0">📋 Copiar diagnóstico</button></div>
       </section>
     </div>
   </div>
@@ -1151,7 +1153,7 @@
 
 <script>
 // aumente a cada atualização: os .exe dos amigos baixam sozinhos quando o número sobe
-const APP_VERSION = 43;
+const APP_VERSION = 44;
 const $ = id => document.getElementById(id);
 const PREFIX = 'telacall-v1-';
 const ICE = { iceServers: [
@@ -1169,6 +1171,7 @@ function applyTurn() {
   const list = [...turnSite, ...relayIce(relayCfg)].slice(0, 6);
   ICE.iceServers = ICE.iceServers.filter(s => ![].concat(s.urls).some(u => /^turns?:/.test(u))).concat(list);
   turnOn = list.length > 0;
+  try { if (typeof settings !== 'undefined') applyHideIp(); } catch {}
 }
 function useTurn(list) {
   if (!Array.isArray(list)) return false;
@@ -1225,8 +1228,11 @@ const QUALITY = {
 // qualidade escolhida por quem transmite (se a internet apertar, o WebRTC baixa um pouco a nitidez e segura o fps)
 const curQ = () => QUALITY[$('quality').value] || QUALITY['1080p60'];
 
-// Opus no máximo: voz 128kbps mono, som da transmissão 320kbps estéreo
-const VOICE_KBPS = 128, STREAM_KBPS = 320;
+// v44 (M9): voz a 64 kbps mono (soa igual a 128 e pesa a metade), com RED. Call cheia (6+) ou ligação pelo relay: 40 kbps.
+// Antes eram ~250 kbps por pessoa com a redundância: com 9 na call, 2,3 Mbps de upload só de voz (picotava no 4G/VPN).
+// Som da transmissão continua 320 kbps estéreo.
+const VOICE_KBPS = 64, STREAM_KBPS = 320;
+const voiceKbpsFor = m => (members.size >= 6 || m?.viaRelay) ? 40 : VOICE_KBPS;
 function opusSdp(sdp, kbps, stereo) {
   const m = sdp.match(/a=rtpmap:(\d+) opus\/48000\/2/i);
   if (!m) return sdp;
@@ -1359,7 +1365,7 @@ const cleanName = n => String(n || '').slice(0, 24);
 const cleanUser = u => { u = String(u || '').trim().toLowerCase().replace(/^@/, ''); return /^[a-z0-9]{3,20}$/.test(u) ? u : ''; };
 const suggestUser = n => {
   let u = String(n || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 16);
-  return u.length >= 3 ? u : u + Math.floor(100 + Math.random() * 900);
+  return u.length >= 3 ? u : u + (100 + crypto.getRandomValues(new Uint16Array(1))[0] % 900);
 };
 const userOf = code => code === profile?.code ? profile.user
   : friends.find(f => f.code === code)?.user || online.get(code)?.user || members.get(PREFIX + code)?.user || '';
@@ -1445,6 +1451,7 @@ function boot() {
   $('setup').hidden = true; $('app').hidden = false;
   renderSelf(); renderFriends(); updateButtons();
   showView({ type: 'text', id: 'geral' });
+  try { applyHideIp(); } catch {}
   idP().catch(() => {}).then(() => { startPeer(); startLookup(); });
   applyServerFlags();
   setTimeout(syncProfIdentity, 25000);
@@ -4682,9 +4689,9 @@ function attachAudio(call, mine) {
     setTimeout(() => recallAudio(m), peer.id < m.id ? 800 : 6000);
   });
   call.on('error', () => {});
-  setTimeout(() => setAudioBitrate(call, VOICE_KBPS), 2000);
+  setTimeout(() => setAudioBitrate(call, voiceKbpsFor(m)), 2000);
   call.on('stream', s => {
-    setAudioBitrate(call, VOICE_KBPS);
+    setAudioBitrate(call, voiceKbpsFor(m));
     if (!m.audioEl) { m.audioEl = new Audio(); m.audioEl.autoplay = true; document.body.appendChild(m.audioEl); setSink(m.audioEl); }
     m.audioEl.srcObject = s; applyVoiceVol(m);
     m.audioEl.play().catch(() => {});
@@ -5013,7 +5020,7 @@ function paintSettings() {
   $('sQuality').value = $('quality').value; $('sShareAudio').checked = $('shareAudio').checked; $('sCutOwn').checked = settings.cutOwn;
   $('sPrio').value = livePrio();
   $('sndVol').value = settings.sndVol; $('optGame').checked = settings.showGame !== false;
-  $('sLivePrev').checked = settings.livePreview; $('sPrevOut').checked = !!settings.prevOut; $('sDuck').checked = settings.duck; $('sDuckAmt').value = settings.duckAmt;
+  $('sLivePrev').checked = settings.livePreview; $('sPrevOut').checked = !!settings.prevOut; $('sHideIp').checked = !!settings.hideIp; $('sDuck').checked = settings.duck; $('sDuckAmt').value = settings.duckAmt;
   // um interruptor por som, com "Prévia do som" (igual Discord)
   const sl = $('sndList'); sl.innerHTML = '';
   for (const [k, [label]] of Object.entries(SOUNDS)) {
@@ -5145,6 +5152,79 @@ $('sCutOwn').onchange = () => { settings.cutOwn = $('sCutOwn').checked; save('se
 $('sShareAudio').onchange = () => { $('shareAudio').checked = $('sShareAudio').checked; $('shareAudio').onchange(); updateButtons(); };
 $('sLivePrev').onchange = () => { settings.livePreview = $('sLivePrev').checked; save('settings', settings); };
 $('sPrevOut').onchange = () => { settings.prevOut = $('sPrevOut').checked; save('settings', settings); };
+// v44 (M7): "esconder meu IP" = só relay. Vale pras conexões novas; "Reconectar tudo" aplica nas que já existem.
+function applyHideIp() {
+  const on = !!settings.hideIp && turnOn;
+  if (on) ICE.iceTransportPolicy = 'relay'; else delete ICE.iceTransportPolicy;
+  return on;
+}
+$('sHideIp').onchange = () => {
+  settings.hideIp = $('sHideIp').checked; save('settings', settings);
+  if (settings.hideIp && !turnOn) toast('Configure um relay primeiro (logo acima). Sem relay, o IP não tem como ficar escondido.', 6000);
+  if (applyHideIp()) { toast('🛡️ IP escondido: reconectando tudo pelo relay...'); $('btnReconnect').click(); }
+  else if (!settings.hideIp) toast('IP visível de novo para os amigos (ligação direta, mais rápida).');
+};
+// v44: diagnóstico da conexão (por pessoa na call): direto/relay, ping, perda e bitrate da voz. Sem nomes nem mensagens.
+async function pairInfo(pc) {
+  const out = { tipo: '?', ping: null, perda: null, kbpsIn: null, kbpsOut: null };
+  if (!pc?.getStats) return out;
+  const st = await pc.getStats(); let pair = null; const by = {};
+  st.forEach(r => { by[r.id] = r; if (r.type === 'transport' && r.selectedCandidatePairId) pair = r.selectedCandidatePairId; });
+  st.forEach(r => { if (!pair && r.type === 'candidate-pair' && r.nominated && r.state === 'succeeded') pair = r.id; });
+  const p = by[pair];
+  if (p) {
+    const l = by[p.localCandidateId], rm = by[p.remoteCandidateId];
+    out.tipo = (l?.candidateType === 'relay' || rm?.candidateType === 'relay') ? 'relay' : (l?.candidateType === 'host' && rm?.candidateType === 'host') ? 'direto (mesma rede)' : 'direto';
+    if (p.currentRoundTripTime != null) out.ping = Math.round(p.currentRoundTripTime * 1000);
+  }
+  st.forEach(r => {
+    if (r.type === 'inbound-rtp' && r.kind === 'audio') {
+      const tot = (r.packetsReceived || 0) + (r.packetsLost || 0);
+      if (tot) out.perda = +(100 * (r.packetsLost || 0) / tot).toFixed(1);
+      out._bin = r.bytesReceived;
+    }
+    if (r.type === 'outbound-rtp' && r.kind === 'audio') out._bout = r.bytesSent;
+  });
+  return out;
+}
+const diagPrev = new Map();
+async function callDiag() {
+  const rows = [];
+  for (const m of members.values()) {
+    const pc = m.audio?.peerConnection || m.data?.peerConnection;
+    const i = await pairInfo(pc).catch(() => ({ tipo: 'erro' }));
+    const prev = diagPrev.get(m.id), now = Date.now();
+    if (prev && i._bin != null) { const dt = (now - prev.t) / 1000; i.kbpsIn = Math.round((i._bin - prev.bin) * 8 / 1000 / dt); i.kbpsOut = Math.round((i._bout - prev.bout) * 8 / 1000 / dt); }
+    diagPrev.set(m.id, { t: now, bin: i._bin || 0, bout: i._bout || 0 });
+    m.viaRelay = i.tipo === 'relay';
+    if (m.audio) setAudioBitrate(m.audio, voiceKbpsFor(m)); // call cheia ou relay: voz mais leve
+    delete i._bin; delete i._bout;
+    rows.push({ code: codeOf(m.id) || '?', voz: !!m.audio, ...i });
+  }
+  return rows;
+}
+setInterval(() => { if (room && members.size) callDiag().catch(() => {}); }, 10000);
+$('btnDiag').onclick = async () => {
+  const b = $('btnDiag'); b.disabled = true; b.textContent = 'Medindo...';
+  try {
+    await callDiag(); await new Promise(r => setTimeout(r, 2000)); // duas medidas pra ter o bitrate
+    const call = await callDiag();
+    let upd = null; try { upd = await (await fetch('/api/update', { headers: { 'X-TelaCall': '1' }, cache: 'no-store' })).json(); } catch {}
+    const fr = [...online.entries()].map(([c, o]) => `${c}:${o.conn?._idOk ? 'verificado' : o.conn?._legacy ? 'app-antigo' : '?'}`);
+    const lines = [
+      `Concorde v${APP_VERSION}${upd ? ' / exe ' + upd.launcher : ' / navegador'} — ${new Date().toLocaleString('pt-BR')}`,
+      `Eu: ${profile.code} · PeerJS: ${peer?.open ? 'conectado' : peer?.disconnected ? 'desconectado' : 'conectando'} · relay: ${turnOn ? 'sim' : 'não'} · IP escondido: ${applyHideIp() ? 'sim' : 'não'}`,
+      `Navegador: ${navigator.userAgent.match(/(Edg|Chrome|Firefox)\/[\d.]+/)?.[0] || '?'} · online: ${navigator.onLine}`,
+      `Amigos online (${online.size}): ${fr.join(' ') || 'nenhum'}`,
+      room ? `Call: ${members.size + 1} pessoas` : 'Fora de call',
+      ...call.map(r => `  ${r.code}: ${r.tipo}${r.ping != null ? ' · ping ' + r.ping + ' ms' : ''}${r.perda != null ? ' · perda ' + r.perda + '%' : ''}${r.kbpsIn != null ? ' · voz ' + r.kbpsIn + '↓ ' + r.kbpsOut + '↑ kbps' : ''}${r.voz ? '' : ' · SEM VOZ'}`),
+    ];
+    const txt = lines.join('\n');
+    await navigator.clipboard.writeText(txt).catch(() => {});
+    console.log(txt); window._lastDiag = txt;
+    toast('📋 Diagnóstico copiado: cole (Ctrl+V) na conversa com quem for ajudar.', 5000);
+  } finally { b.disabled = false; b.textContent = '📋 Copiar diagnóstico'; }
+};
 $('sDuck').onchange = () => { settings.duck = $('sDuck').checked; save('settings', settings); };
 $('sDuckAmt').oninput = () => { settings.duckAmt = +$('sDuckAmt').value; save('settings', settings); };
 $('sAdvBtn').onclick = () => { const b = $('sAdv'); b.hidden = !b.hidden; $('sAdvBtn').textContent = b.hidden ? '⌄' : '⌃'; };
