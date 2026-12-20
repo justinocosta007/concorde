@@ -3,6 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
+<!-- v47: cor da barra da janela igual ao fundo do topo (o Edge usa nas janelas de app) -->
+<meta name="theme-color" content="#121214">
 <title>Concorde</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect x='3' y='3' width='94' height='94' rx='29' fill='%235865f2'/%3E%3Cpath fill='white' transform='translate(50,51) rotate(45) scale(.88) translate(-50,-51)' d='M50,2L51.8,9L52.6,20L52.8,32C53.6,44,55.5,52,58.5,60C63,68,69.5,76,71,84L71.5,89L61.5,89L61.5,94L54.5,94L54.5,89L53,89L52,99L48,99L47,89L45.5,89L45.5,94L38.5,94L38.5,89L28.5,89L29,84C30.5,76,37,68,41.5,60C44.5,52,46.4,44,47.2,32L47.4,20L48.2,9Z'/%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -13,11 +15,16 @@
   :root{
     /* cores do tema escuro novo do Discord */
     --bg:#121214; --panel:#1a1a1e; --panel2:#242428; --panel3:#202024; --line:#2a2a2f;
-    --text:#f2f3f5; --muted:#949ba4; --accent:#5865f2; --green:#23a55a; --red:#da373c; --yellow:#f0b232;
+    /* v47: o "apagado" era #949ba4, mais claro que o do Discord; agora é o medido no print (#81828a). E cores novas, todas
+       medidas no print de 2560×1440: linhas, texto das mensagens, texto secundário dos painéis, ícones e o verde da voz */
+    --text:#f2f3f5; --muted:#81828a; --accent:#5865f2; --green:#23a55a; --red:#da373c; --yellow:#f0b232;
+    --line1:#222225; --line2:#29292d; --msg:#efeff1; --text2:#abacb2; --icon:#96979e; --ph:#6c6d76; --vgreen:#5eb479;
+    --cnt:#d22d39; --sel:#2c2c30; --hov:#1c1c1f;
   }
   *{box-sizing:border-box}
+  /* v47: tirei a "gg sans" da lista: é a fonte do Discord, é deles. Fica a Noto Sans (o Concorde nunca baixou a gg sans) */
   html,body{margin:0;height:100%;background:var(--panel);color:var(--text);
-    font:16px/1.375 "gg sans","Noto Sans","Helvetica Neue",Helvetica,Arial,sans-serif;-webkit-font-smoothing:antialiased}
+    font:16px/1.375 "Noto Sans","Helvetica Neue",Helvetica,Arial,sans-serif;-webkit-font-smoothing:antialiased}
   button,select,input{font:inherit}
   button{background:var(--panel2);color:var(--text);border:1px solid var(--line);border-radius:8px;padding:8px 14px;cursor:pointer}
   button:hover{filter:brightness(1.2)}
@@ -79,12 +86,60 @@
   .card h1{margin:0;font-size:28px}
   .card p{margin:0 0 4px;color:var(--muted)}
 
-  #app{height:100%;display:flex}
-  nav{width:330px;flex:none;background:var(--panel);display:flex;flex-direction:column;border:1px solid var(--line);border-width:1px 1px 0 1px;border-radius:8px 0 0 0}
-  #friendsPanel{width:250px;flex:none;background:var(--panel);display:flex;flex-direction:column;border-left:1px solid var(--line)}
+  /* v47: a tela virou uma grade igual à do Discord novo (medida no print de 2560×1440):
+     em cima, a barra do topo (40 px) atravessando tudo; embaixo dela, coluna de servidores (72), lista de canais
+     (324 + borda de 1), chat e, à direita, a lista de membros (264 + borda de 1). O cartão de voz/usuário fica na
+     última linha, embaixo das duas primeiras colunas, a 8 px das bordas (a coluna e a lista terminam em cima dele). */
+  #app{height:100%;display:grid;grid-template-columns:72px 325px minmax(0,1fr) auto;grid-template-rows:40px minmax(0,1fr) auto;background:var(--bg);--memW:265px;--sideW:0px}
+  #topbar{grid-area:1/1/2/-1}
+  #rail{grid-area:2/1/3/2}
+  nav{grid-area:2/2/3/3;min-width:0;min-height:0;background:var(--bg);display:flex;flex-direction:column;border:1px solid var(--line1);border-width:1px 0 0 1px;border-radius:12px 0 0 0}
+  main{grid-area:2/3/4/4}
+  #friendsPanel,#dmProfile,#activeNow{grid-area:2/4/4/5}
+  .upanel{grid-area:3/1/4/3}
+  #friendsPanel{width:var(--memW);min-height:0;background:var(--panel);display:flex;flex-direction:column;border-left:1px solid var(--line2)}
+  /* v47: o cabeçalho do chat (48 px) passa por cima da coluna da direita, igual Discord: ela começa embaixo dele
+     (o app marca no #app qual coluna da direita está aberta, ver renderDms; --sideW é a largura dela) */
+  #app[data-side] #friendsPanel,#app[data-side] #dmProfile,#app[data-side] #activeNow{margin-top:50px}
+  #app[data-side=membros]{--sideW:var(--memW)}
+  #app[data-side=perfil]{--sideW:340px}
+  #app[data-side=ativo]{--sideW:360px}
+  main .callhead{margin-right:calc(0px - var(--sideW))}
   .brand{padding:14px 16px;font-weight:700;font-size:17px;border-bottom:1px solid var(--bg);min-height:52px}
-  #status{font-size:12px;font-weight:400;color:var(--muted)}
+  #status{font-size:12px;font-weight:400;color:inherit}
   .scroll{flex:1;overflow:auto;padding:0 8px 8px}
+  /* v47: barra do topo (40 px): lupa (busca da tela aberta), a "aba" do lugar aberto e a caixa de entrada.
+     Voltar/avançar, abas novas e ajuda do Discord não existem no Concorde: ficaram de fora (ver a auditoria) */
+  #topbar{display:flex;align-items:center;height:40px;padding:0 16px 0 82px;background:var(--bg);user-select:none;min-width:0}
+  .tbb{position:relative;width:32px;height:32px;flex:none;padding:0;border:0;border-radius:8px;background:transparent;color:var(--text2);display:grid;place-items:center}
+  .tbb:hover{background:var(--line1);color:var(--text);filter:none}
+  .tbb .ic{width:20px;height:20px}
+  #tbTab{display:flex;align-items:center;gap:6px;flex:0 1 239px;min-width:0;height:32px;margin-left:13px;padding:0 10px 0 6px;background:var(--panel3);border:1px solid #252529;border-radius:8px;font-size:13px;font-weight:500;color:var(--msg);white-space:nowrap;overflow:hidden}
+  #tbIcon{display:flex;align-items:center;gap:7px;flex:none;color:var(--msg)} /* v47: # branco na aba, como no print */
+  #tbIcon .tbSrv{width:18px;height:18px;border-radius:5px;background:#2e2e33;color:var(--text);display:grid;place-items:center;font-size:8px;font-weight:700}
+  #tbIcon .av{width:18px;height:18px;font-size:9px}
+  #tbIcon svg{width:16px;height:16px;fill:currentColor}
+  #tbName{overflow:hidden;text-overflow:ellipsis}
+  .tbFill{flex:1}
+  #tbInbox .tbDot{position:absolute;right:4px;bottom:4px;width:10px;height:10px;border-radius:50%;background:var(--cnt);border:2px solid var(--bg)}
+  /* v47: caixa de entrada (usa a mesma janelinha das fixadas) */
+  #msgList .ibSec{padding:10px 14px 4px;font-size:12px;font-weight:600;text-transform:uppercase;color:var(--muted)}
+  #msgList .ibRow{display:flex;align-items:center;gap:10px}
+  #msgList .ibRow .mt{font-size:13px}
+  /* v47: barras de rolagem finas e escuras, sem trilho (igual Discord). Nas listas da esquerda e da direita só aparecem
+     com o mouse em cima */
+  ::-webkit-scrollbar{width:8px;height:8px}
+  ::-webkit-scrollbar-track,::-webkit-scrollbar-corner{background:transparent}
+  ::-webkit-scrollbar-thumb{background:#2b2b30;border-radius:4px;min-height:40px}
+  ::-webkit-scrollbar-thumb:hover{background:#3a3a40}
+  .scroll::-webkit-scrollbar-thumb{background:transparent}
+  .scroll:hover::-webkit-scrollbar-thumb{background:#2b2b30}
+  /* v47: dicas (tooltips) iguais às do Discord: fundo escuro, cantos de 8 px, texto 14 px, setinha apontando pro botão */
+  #tip{position:fixed;z-index:40;max-width:280px;padding:6px 10px;border-radius:8px;background:#111214;color:var(--text);font-size:14px;font-weight:500;line-height:18px;box-shadow:0 4px 12px #0006;pointer-events:none;white-space:pre-line;text-align:center}
+  #tip::after{content:'';position:absolute;left:var(--tx,50%);top:100%;margin-left:-5px;border:5px solid transparent;border-top-color:#111214}
+  #tip.below::after{top:auto;bottom:100%;border-top-color:transparent;border-bottom-color:#111214}
+  #tip.right{text-align:left}
+  #tip.right::after{left:auto;right:100%;top:50%;margin:-5px 0 0;border-top-color:transparent;border-right-color:#111214}
 
   .room{display:flex;align-items:center;gap:6px;padding:6px 8px;border-radius:6px;cursor:pointer;color:var(--muted)}
   .room:hover{background:var(--panel2);color:var(--text)}
@@ -92,10 +147,19 @@
   .room .rn{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .room .join{visibility:hidden}
   .room:hover .join{visibility:visible}
-  .who{display:flex;align-items:center;gap:8px;padding:3px 8px 3px 30px;font-size:14px;color:var(--muted)}
-  .who .av{width:22px;height:22px;font-size:11px}
+  /* v47: quem está na call, embaixo do canal de voz: linha de 32 px, foto de 24 px alinhada com o nome do canal,
+     nome em 15 px apagado (igual Discord). Mutado/silenciado aparece como ícone no fim da linha */
+  /* v47: pessoas da call uma a cada 32 px e 8 px de folga depois da última (medido no print) */
+  .who:has(+ :not(.who)),.who:last-child{margin-bottom:8px}
+  .who{display:flex;align-items:center;gap:8px;height:32px;margin:0;padding:0 8px 0 36px;border-radius:8px;font-size:14px;line-height:20px;color:var(--muted)}
+  .who:hover{background:var(--hov);color:#dbdcdf}
+  .who .av{width:24px;height:24px;font-size:11px}
   .who .wn{flex:0 1 auto;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-  .livepill{margin-left:auto;background:#da373c;color:#fff;font-size:10px;font-weight:800;letter-spacing:.3px;border-radius:4px;padding:1px 5px;cursor:pointer;flex:none}
+  .who .wic{display:flex;gap:4px;margin-left:auto;flex:none}
+  .who .wic svg{width:16px;height:16px;fill:var(--muted)}
+  .who .wic svg.srv{fill:var(--red)}
+  .who .wic + .livepill{margin-left:6px}
+  .livepill{margin-left:auto;background:#da373c;color:#fff;font-size:11px;font-weight:700;letter-spacing:.2px;border-radius:4px;padding:1px 5px;line-height:14px;cursor:pointer;flex:none}
   .livepill:hover{filter:brightness(1.15)}
   .leavelive{position:absolute;left:8px;bottom:8px;background:#000a;border:0;color:#fff;font-size:13px;padding:5px 10px;border-radius:6px;opacity:0;transition:opacity .15s;z-index:2}
   .screen:hover .leavelive{opacity:1}
@@ -174,9 +238,12 @@
   .embedImg{margin-top:6px}
   .embImgOnly{max-width:min(420px,100%);max-height:320px;border-radius:8px;cursor:zoom-in;display:block}
   #chatGame{font-size:13px;color:#b5bac1;font-weight:500;margin-left:6px}
-  .hsearch{display:flex;align-items:center;gap:6px;background:#121214;border-radius:6px;padding:0 8px;margin-left:6px;width:240px}
-  .hsearch input{border:0;background:transparent;padding:5px 0;font-size:13px;flex:1;min-width:0}
-  .hsearch .ic{width:16px;height:16px;color:var(--muted)}
+  /* v47: busca do cabeçalho igual a do print: 244×32 px, fundo #17171a, borda de 1 px #303035, lupa à direita */
+  .hsearch{display:flex;align-items:center;gap:6px;flex:0 1 244px;min-width:130px;height:32px;background:#17171a;border:1px solid #303035;border-radius:8px;padding:0 5px 0 9px;margin-left:8px}
+  .hsearch input{border:0;background:transparent;padding:0;height:30px;font-size:13px;flex:1;min-width:0;color:var(--text)}
+  .hsearch input::placeholder{color:#a1a2a8}
+  .hsearch input:focus{outline:none}
+  .hsearch .ic{width:18px;height:18px;color:var(--text2)}
   .pcGame{margin-top:12px;background:#0006;border-radius:8px;padding:8px 10px}
   .pcGame .pcLbl{margin-top:0}
   .pgRow{display:flex;align-items:center;gap:10px;margin-top:6px}
@@ -220,19 +287,33 @@
   .daysep{display:flex;align-items:center;gap:8px;margin:18px 16px 6px;color:var(--muted);font-size:12px;font-weight:600}
   .daysep::before,.daysep::after{content:'';flex:1;height:1px;background:var(--line)}
   #btnMembers.shown{color:var(--text)}
-  .actCard{display:flex;align-items:center;gap:10px;margin:4px 8px;padding:8px 10px;background:var(--panel2);border-radius:8px;cursor:pointer;border:1px solid transparent}
-  .actCard:hover{border-color:var(--line);background:#2a2a2f}
-  .actCard .av{width:32px;height:32px;flex:none}
-  .actCard .acInfo{min-width:0;flex:1}
-  .actCard .acName{font-size:12px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-  .actCard .acTitle{font-size:13px;font-weight:700;color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-  .actCard .acSub{font-size:11px;color:var(--muted)}
+  /* v47: cartões de "Atividade" iguais aos do print: fundo #242429, borda #29292e, cantos de 12 px, 70 px de altura.
+     Linha 1: foto de 16 px + nome na cor do cargo; linha 2: o jogo em negrito; linha 3: controle + tempo em verde */
+  .actCard{display:flex;align-items:flex-start;gap:8px;height:70px;margin:0 8px 8px;padding:8px 10px 0 8px;background:#242429;border:1px solid #29292e;border-radius:12px;cursor:pointer;overflow:hidden}
+  .actCard:hover{background:#28282d}
+  .actCard .acInfo{min-width:0;flex:1;display:flex;flex-direction:column}
+  .actCard .acTop{display:flex;align-items:center;gap:6px;min-width:0;height:18px}
+  .actCard .acTop .av{width:16px;height:16px;font-size:8px}
+  .actCard .acName{font-size:13px;line-height:18px;color:var(--text2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .actCard .acTitle{font-size:13px;line-height:18px;font-weight:700;color:#fbfbfb;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .actCard .acSub{display:flex;align-items:center;gap:8px;margin-top:1px;font-size:12px;line-height:16px;color:var(--muted);white-space:nowrap;overflow:hidden}
+  .actCard .acSub svg{width:16px;height:16px;fill:currentColor;flex:none}
+  .actCard .acTime{display:flex;align-items:center;gap:4px;color:var(--vgreen);font:13px/16px Consolas,"Cascadia Mono","Courier New",monospace;flex:none}
+  .actCard .acRoom{display:flex;align-items:center;gap:4px;min-width:0;text-transform:uppercase;font-size:12px}
+  .actCard .acRoom span{overflow:hidden;text-overflow:ellipsis}
+  .actCard .acArt{width:48px;height:48px;margin-top:2px;flex:none;border-radius:8px;overflow:hidden;background:#2e2e33;display:grid;place-items:center;color:var(--muted)}
+  .actCard .acArt img{width:100%;height:100%;object-fit:cover;display:block}
+  .actCard .acArt svg{width:28px;height:28px;fill:currentColor}
   .actCard.live .acTitle{color:#f23f43}
   .add input{flex:1}
-  .composer .box{display:flex;align-items:flex-end;gap:4px;background:#222226;border-radius:8px;padding:0 6px}
-  .composer .box textarea{background:transparent;padding:11px 6px;scrollbar-width:none;overflow-y:auto;min-height:44px}
-  .composer .box button{font-size:18px;padding:8px;color:var(--muted)}
-  .composer .box button:hover{color:var(--text)}
+  /* v47: caixa de digitar igual a do print: 56 px de altura (+ borda), fundo #222327, borda #27282b, cantos de 8 px,
+     8 px de margem dos lados e embaixo; ícones de 24 px em #abacb2, um a cada 40 px */
+  .composer .box{display:flex;align-items:flex-start;gap:0;min-height:58px;background:#222327;border:1px solid #27282b;border-radius:8px;padding:0 8px 0 7px}
+  .composer .box textarea{flex:1;background:transparent;padding:17px 0 17px 16px;scrollbar-width:none;overflow-y:auto;min-height:56px;font-size:15px;line-height:22px}
+  .composer .box textarea::placeholder{color:var(--ph)}
+  .composer .box button{flex:none;width:40px;height:56px;padding:0;display:grid;place-items:center;background:transparent;border:0;border-radius:8px;color:var(--text2)}
+  .composer .box button:hover{color:var(--text);filter:none}
+  .composer .box button svg{width:24px;height:24px;fill:currentColor}
   #recBar{display:flex;align-items:center;gap:10px;background:#222226;border-radius:8px;padding:8px 12px}
   #recBar .dotrec{width:10px;height:10px;border-radius:50%;background:var(--red);animation:blink 1s infinite}
   @keyframes blink{50%{opacity:.2}}
@@ -255,21 +336,29 @@
   .friend .x{visibility:hidden}
   .friend:hover .x{visibility:visible}
   /* lista da direita igual Discord: nome colorido pelo cargo, "Em voz" embaixo, botões só ao passar o mouse */
-  #friendsPanel .sec{text-transform:none;font-size:14px;font-weight:600;letter-spacing:0;color:#949ba4;margin:18px 8px 4px}
-  #friendsPanel .friend{gap:12px;padding:5px 8px;border-radius:6px;min-height:44px}
-  #friendsPanel .friend .av{width:34px;height:34px}
-  #friendsPanel .friend .nm{font-size:16px;font-weight:500;display:flex;align-items:center;gap:6px;color:#dbdee1}
+  /* v47: lista de membros igual a do print: títulos de grupo em 14 px apagados (do jeito que o cargo foi escrito, sem
+     forçar maiúsculas: "Bots", "Os menininhos"), 24 px de espaço em cima; linha de 42 px (+2), foto de 32 px, nome 16 px */
+  #friendsPanel .scroll{padding:0 0 16px}
+  #friendsPanel .sec{display:flex;align-items:center;height:24px;text-transform:none;font-size:13px;font-weight:500;letter-spacing:0;color:var(--muted);margin:24px 8px 0;padding:0 8px}
+  #friendsPanel #actBox .sec{margin-top:17px;margin-bottom:9px}
+  #friendsPanel .friend{gap:12px;height:42px;margin:0 8px 2px;padding:0 8px;border-radius:8px;min-height:0;--cut:var(--panel)}
+  #friendsPanel .friend:hover{background:#232327}
+  #friendsPanel .friend .av{width:32px;height:32px}
+  #friendsPanel .friend .nm{font-size:15px;line-height:20px;font-weight:500;display:flex;align-items:center;gap:6px;color:var(--text2)}
   #friendsPanel .friend .nmt{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   #friendsPanel .friend .crown{font-size:13px;flex:none}
-  #friendsPanel .friend .st{font-size:13px;display:flex;align-items:center;gap:4px;color:#b5bac1}
-  #friendsPanel .friend .st.invoice{color:#23a55a}
+  #friendsPanel .friend .st{font-size:12px;line-height:16px;display:flex;align-items:center;gap:4px;color:var(--muted)}
+  #friendsPanel .friend .st.invoice{color:var(--muted)}
+  #friendsPanel .friend .st.invoice svg{color:var(--vgreen)}
   #friendsPanel .friend .st svg{width:14px;height:14px;fill:currentColor;flex:none}
   #friendsPanel .friend .icon{display:none;padding:4px 6px}
   #friendsPanel .friend:hover .icon{display:inline-block}
-  #friendsPanel .friend.off{opacity:.4}
+  #friendsPanel .friend.off{opacity:.35}
   #friendsPanel #reqBox .friend .icon{display:inline-block}
-  .av{position:relative;width:32px;height:32px;border-radius:50%;display:grid;place-items:center;font-weight:700;flex:none;outline:2px solid transparent;outline-offset:1px;transition:outline-color .1s}
-  .dot{position:absolute;right:-3px;bottom:-3px;width:13px;height:13px;border-radius:50%;border:3px solid var(--panel);background:#80848e}
+  /* v47: sem transição no contorno de quem fala (a regra de desempenho só deixa animar transform/opacidade/fundo) */
+  .av{position:relative;width:32px;height:32px;border-radius:50%;display:grid;place-items:center;font-weight:700;flex:none;outline:2px solid transparent;outline-offset:1px}
+  /* v47: bolinha de status "recortada" da foto: a borda tem a cor do fundo onde a foto está (--cut, cada lugar põe a sua) */
+  .dot{position:absolute;right:-3px;bottom:-3px;width:16px;height:16px;border-radius:50%;border:3px solid var(--cut,var(--panel));background:#80848e}
   .dot.on{background:var(--green)}
   .dot.wait{background:var(--yellow)}
   .info{flex:1;min-width:0}
@@ -282,13 +371,14 @@
   .mebox .nm{cursor:pointer;font-weight:600}
   .mebox .st{cursor:pointer}
 
-  main{flex:1;display:flex;flex-direction:column;min-width:0;background:var(--panel)}
+  main{display:flex;flex-direction:column;min-width:0;min-height:0;background:var(--panel)}
   #welcome{flex:1;display:grid;place-items:center;text-align:center;color:var(--muted);padding:20px}
   #welcome b{color:var(--text);font-size:24px;letter-spacing:3px;cursor:pointer}
   #welcome .big{font-size:20px;color:var(--text);margin-bottom:8px}
   #welcome ol{text-align:left;display:inline-block;margin:18px 0 0;line-height:1.9}
   #call{flex:1;display:flex;flex-direction:column;min-height:0}
-  .callhead{padding:12px 16px;font-weight:700;border-bottom:1px solid var(--bg);min-height:52px;display:flex;align-items:center;gap:8px}
+  /* v47: cabeçalho de 48 px com linha de 1 px em cima (#222225, a da barra do topo) e embaixo (#29292d), igual ao print */
+  .callhead{position:relative;z-index:1;flex:none;height:50px;padding:0 8px 0 16px;font-weight:600;font-size:15px;background:var(--panel);border-top:1px solid var(--line1);border-bottom:1px solid var(--line2);display:flex;align-items:center;gap:8px;min-width:0;white-space:nowrap}
   #members{display:flex;gap:8px;flex-wrap:wrap;padding:10px}
   .member{display:flex;align-items:center;gap:8px;background:var(--panel);padding:6px 10px;border-radius:10px}
   .member.speaking .av{outline-color:var(--green)}
@@ -418,29 +508,45 @@
   .acct .row{display:flex;justify-content:space-between;align-items:center;gap:12px}
   .acct .k{font-size:12px;font-weight:700;color:var(--muted);text-transform:uppercase}
   @media (max-width:800px){ .two{grid-template-columns:1fr} .sside{width:200px} .sinner{width:190px} }
-  .chan{display:flex;align-items:center;gap:6px;padding:6px 8px;border-radius:6px;cursor:pointer;color:var(--muted);margin:1px 0}
-  .chan:hover{background:var(--panel2);color:var(--text)}
-  .chan.cur{background:#29292e;color:var(--text)}
+  /* v47: canais iguais aos do print: linha de 32 px (+2 entre elas), cantos de 8 px, ícone de 20 px, nome 16 px peso 500.
+     Apagado (#81828a) sem fundo; passando o mouse, fundo um pouco mais claro; aberto, fundo #2c2c30 e branco;
+     não lido, branco em negrito com a pílula branca na borda esquerda da lista */
+  /* v47: 15 px de Noto Sans ≈ 16 px da fonte do Discord (medido no print: "ark-acended" 88 px lá, 94 px aqui com 16 px) */
+  .chan{position:relative;display:flex;align-items:center;gap:8px;height:32px;padding:0 8px;border-radius:8px;cursor:pointer;color:var(--muted);margin:0 0 2px;font-size:15px;line-height:20px;font-weight:500}
+  .chan:hover{background:var(--hov);color:#dbdcdf}
+  .chan.cur{background:var(--sel);color:var(--text)}
   .chan.unread{color:var(--text);font-weight:600}
-  .chan .hash{font-size:20px;line-height:1;width:18px;text-align:center;color:var(--muted)}
+  .chan.unread::before{content:'';position:absolute;left:-7px;top:12px;width:4px;height:8px;border-radius:0 4px 4px 0;background:#fbfbfb}
+  .chan .hash,.chan .spk{width:20px;height:20px;flex:none;display:grid;place-items:center;color:inherit}
+  .chan .hash svg,.chan .spk svg{width:20px;height:20px}
+  .chan .hash svg{fill:none;stroke:currentColor;stroke-width:2.1;stroke-linecap:round}
+  .chan .spk svg{fill:currentColor}
   .chan .rn,.room .rn{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .chan .x,.room .x{visibility:hidden;padding:0 4px;font-size:12px}
   .chan:hover .x,.room:hover .x{visibility:visible}
   #chat{flex:1;display:flex;flex-direction:column;min-height:0}
-  #msgs{flex:1;overflow-y:auto;padding:10px 0 16px}
-  .msg{display:flex;gap:14px;padding:2px 16px;margin-top:14px}
+  /* v47: mensagens iguais às do print: foto de 40 px a 16 px da borda, texto 16 px depois dela, linha de 22 px,
+     texto #efeff1, 17 px entre grupos; nas seguidas da mesma pessoa, o horário curto aparece à esquerda com o mouse */
+  #msgs{flex:1;overflow-y:auto;padding:0 0 20px}
+  .msg{display:flex;gap:16px;padding:2px 48px 2px 16px;margin-top:17px}
   .msg.cont{margin-top:0}
-  .msg:hover{background:#202024}
+  .msg:hover{background:#1e1e22}
   .msg{position:relative}
-  .mtools{display:none;position:absolute;right:16px;top:-14px;background:#242428;border:1px solid var(--line);border-radius:8px;padding:2px;z-index:2;box-shadow:0 2px 8px #0006}
+  .mtools{display:none;position:absolute;right:16px;top:-16px;background:#202024;border:1px solid #2c2c31;border-radius:8px;padding:0;z-index:2;box-shadow:0 2px 6px #0004;overflow:hidden}
   .msg:hover .mtools{display:flex}
-  .mtools button{background:transparent;border:0;padding:5px 7px;border-radius:6px;font-size:16px;line-height:1}
-  .mtools button:hover{background:#2e2e33;filter:none}
-  .reacts{display:flex;flex-wrap:wrap;gap:4px;margin-top:4px}
-  .react{display:flex;align-items:center;gap:6px;padding:2px 8px;border-radius:8px;background:#242428;border:1px solid transparent;font-size:15px}
-  .react .rc{font-size:13px;font-weight:600;color:#b5bac1}
+  .mtools button{width:32px;height:32px;display:grid;place-items:center;background:transparent;border:0;padding:0;border-radius:0;color:var(--text2)}
+  .mtools button svg{width:20px;height:20px;fill:currentColor}
+  .mtools button:hover{background:#2c2c31;color:var(--text);filter:none}
+  /* v47: reações iguais às do print: pílula de 30 px, fundo #29292d, cantos de 8 px, 4 px entre elas; a sua com borda
+     azul; no fim, o botão de reagir (abre o seletor de emoji que já existia) */
+  .reacts{display:flex;flex-wrap:wrap;gap:4px;margin:4px 0 2px}
+  .react{display:flex;align-items:center;gap:6px;height:30px;padding:0 8px;border-radius:8px;background:var(--line2);border:1px solid transparent;font-size:16px;line-height:1}
+  .react:hover{border-color:#3d3d43;filter:none}
+  .react .rc{font-size:14px;font-weight:600;color:#dbdee1}
   .react.mine{background:#5865f226;border-color:#5865f2}
   .react.mine .rc{color:#dee0fc}
+  .react.addr{width:38px;justify-content:center;padding:0;color:var(--text2)}
+  .react.addr svg{width:20px;height:20px;fill:currentColor}
   .mreply{display:flex;align-items:center;gap:6px;font-size:13px;color:var(--muted);margin:0 0 2px 0;cursor:pointer;white-space:nowrap;overflow:hidden}
   .mreply b{color:#dbdee1;font-weight:600}
   .mreply span{overflow:hidden;text-overflow:ellipsis}
@@ -461,20 +567,24 @@
   #msgList .it:hover{background:#1e1e22}
   #msgList .it .mt{font-size:12px;color:var(--muted)}
   #msgList .it .tx{font-size:14px;color:#dbdee1;white-space:pre-wrap;word-wrap:break-word;max-height:60px;overflow:hidden}
-  .msg .av{width:40px;height:40px;margin-top:2px}
-  .msg .sp{width:40px;flex:none}
+  .msg .av{width:40px;height:40px;margin-top:4px} /* v47: topo do avatar 2 px acima do nome, como no print */
+  .msg .sp{width:40px;flex:none;font-size:11px;line-height:22px;color:var(--muted);text-align:right;visibility:hidden;white-space:nowrap}
+  .msg.cont:hover .sp{visibility:visible}
   .msg .mc{flex:1;min-width:0}
-  .msg .mn{font-weight:600;margin-right:8px;font-size:16px}
+  /* v47: nome em 16 px peso 500, branco (ou na cor do cargo); horário 12 px apagado, 8 px depois do nome */
+  .msg .mn{font-weight:500;margin-right:8px;font-size:15px;line-height:22px;color:var(--text)}
   .msg .mt{font-size:12px;color:var(--muted)}
-  .msg .mb{white-space:pre-wrap;word-wrap:break-word;color:#dbdee1;font-size:16px;line-height:1.375}
+  .msg .mb{white-space:pre-wrap;word-wrap:break-word;color:var(--msg);font-size:15px;line-height:22px}
   .msg .mb a{color:#00a8fc}
   .chatstart{padding:20px 16px 6px}
-  .chatstart .big{width:64px;height:64px;border-radius:50%;background:#29292e;display:grid;place-items:center;font-size:36px;margin-bottom:8px}
-  .chatstart h2{margin:0 0 4px;font-size:26px}
+  .chatstart .big{width:68px;height:68px;border-radius:50%;background:var(--line2);display:grid;place-items:center;font-size:40px;margin-bottom:8px}
+  .chatstart .big svg{width:42px;height:42px;fill:none;stroke:var(--text);stroke-width:2.1;stroke-linecap:round}
+  .chatstart h2{margin:0 0 4px;font-size:32px;line-height:40px;font-weight:700}
   .chatstart p{margin:2px 0;color:var(--muted)}
-  .composer{padding:0 16px 20px;position:relative}
+  .composer{flex:none;padding:0 8px 8px;position:relative}
   /* v46 (D4): "Fulano está digitando..." no espaço embaixo da caixa de mensagem, igual Discord */
-  #typing{position:absolute;left:22px;right:16px;bottom:2px;height:16px;font-size:12px;color:var(--text);opacity:.85;white-space:nowrap;overflow:hidden;display:flex;align-items:center;gap:6px}
+  /* v47: a caixa agora fica a 8 px do fundo (igual ao print), então o "digitando" sobe pra logo acima dela */
+  #typing{position:absolute;left:18px;right:16px;bottom:calc(100% - 2px);height:20px;padding:0 6px;font-size:12px;color:var(--text);background:var(--panel);border-radius:6px 6px 0 0;white-space:nowrap;overflow:hidden;display:flex;align-items:center;gap:6px;width:max-content;max-width:calc(100% - 34px)}
   #typing:empty{display:none}
   #typing .tx{overflow:hidden;text-overflow:ellipsis}
   #typing .dots{display:inline-flex;gap:3px;flex:none}
@@ -484,24 +594,43 @@
   @keyframes tdot{30%{opacity:1;transform:translateY(-2px)}}
   .composer textarea{width:100%;resize:none;background:#222226;color:var(--text);border:0;border-radius:8px;padding:11px 14px;font:inherit;max-height:200px;outline:none}
   #voiceBox{cursor:pointer}
-  .srv{padding:0 16px;min-height:52px;display:flex;flex-direction:column;justify-content:center;border-bottom:1px solid var(--bg);cursor:pointer}
-  .srv:hover{background:#202024}
-  .srv .sn{font-weight:700;font-size:16px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-  .cat{cursor:pointer;margin-top:18px}
-  .cat:hover{color:var(--text)}
-  .cat .cn{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-  .cat .chev{display:inline-block;transition:transform .15s;margin-left:3px;font-size:10px}
+  /* v47: cabeçalho do servidor igual ao do print (48 px): ícone de 20 px, nome 16 px negrito, seta logo depois e o
+     botão de convidar à direita. O estado da conexão só aparece (amarelo, embaixo do nome) quando não está "online" */
+  .srv{height:49px;flex:none;padding:0 8px 0 16px;display:grid;grid-template-columns:minmax(0,1fr) auto;align-content:center;align-items:center;column-gap:8px;border-bottom:1px solid var(--line1);cursor:pointer}
+  .srv:hover{background:#17171a}
+  .srv .sn{display:flex;align-items:center;gap:8px;min-width:0;font-weight:700;font-size:16px;line-height:20px;color:var(--text)}
+  .srvIco{width:20px;height:20px;border-radius:6px;background:#2e2e33;color:var(--text);display:grid;place-items:center;font-size:8px;font-weight:700;flex:none}
+  #srvName{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .srv .sn .chev{width:18px;height:18px;fill:currentColor;flex:none;margin-left:-6px}
+  .srv .st{grid-column:1;padding-left:28px;font-size:12px;line-height:14px;color:var(--yellow)}
+  .srv .st.ok{display:none}
+  .srv .srvInv{grid-column:2;grid-row:1;width:32px;height:32px;padding:0;color:var(--text)}
+  .srv .srvInv .ic{width:20px;height:20px}
+  /* v47: categorias iguais às do print: 24 px de altura, 16 px de espaço em cima, 14 px peso 500, maiúsculas, apagadas,
+     com a setinha logo depois do nome e o + (criar canal) à direita */
+  .cat{display:flex;align-items:center;gap:2px;height:24px;margin:16px 0 2px;padding:0 8px;cursor:pointer;font-size:14px;font-weight:500;letter-spacing:0;line-height:18px;text-transform:uppercase;color:var(--muted)}
+  .cat:hover{color:#dbdcdf}
+  .cat .cn{display:flex;align-items:center;gap:2px;flex:1;min-width:0;white-space:nowrap;overflow:hidden}
+  .cat .cn .ct{overflow:hidden;text-overflow:ellipsis}
+  .cat .chev{display:inline-block;flex:none;width:12px;height:12px;fill:currentColor;transition:transform .15s}
   .cat.closed .chev{transform:rotate(-90deg)}
-  .cat .cfg{visibility:hidden;font-size:12px}
+  .cat button{display:grid;place-items:center;width:20px;height:20px;padding:0;border:0;background:transparent;color:var(--muted)}
+  .cat button:hover{color:var(--text);filter:none}
+  .cat button svg{width:16px;height:16px;fill:currentColor}
+  .cat .cfg{visibility:hidden}
   .cat:hover .cfg{visibility:visible}
-  .chan .spk{width:18px;text-align:center}
-  .chan.active .spk{filter:hue-rotate(60deg) saturate(3)}
-  .chan.active .rn{color:var(--text)}
-  .chan .timer{font-family:Consolas,monospace;font-size:12px;color:var(--green)}
-  .chan .cfg{visibility:hidden;padding:0 4px;font-size:12px}
-  .chan:hover .cfg{visibility:visible}
-  .who{padding-left:34px}
-  #menu{position:fixed;z-index:30;background:#111214;border-radius:8px;padding:6px;min-width:190px;box-shadow:0 8px 24px #0008}
+  /* v47: canal de voz com gente: nome branco em negrito, alto-falante verde e o tempo da call em verde, monoespaçado */
+  .chan.active{color:var(--text);font-weight:600}
+  .chan.active .spk{color:var(--vgreen)}
+  .chan .timer{margin-left:auto;font:13px/1 Consolas,"Cascadia Mono","Courier New",monospace;color:var(--vgreen);flex:none}
+  .chan .cfg{display:grid;place-items:center;visibility:hidden;width:20px;height:20px;padding:0;border:0;background:transparent;color:var(--text2);flex:none}
+  .chan .cfg svg{width:16px;height:16px;fill:currentColor}
+  .chan .cfg:hover{color:var(--text);filter:none}
+  .chan:hover .cfg,.chan.cur .cfg{visibility:visible}
+  .chan .timer + .cfg{margin-left:0}
+  .chan .rn + .cfg,.chan .rn + .inv{margin-left:auto}
+  /* v47: menu do clique direito igual Discord: fundo #111214, cantos de 8 px, sombra suave, texto 14 px peso 500 */
+  #menu{position:fixed;z-index:30;background:#111214;border:1px solid #1e1e22;border-radius:8px;padding:6px 8px;min-width:200px;box-shadow:0 8px 16px #0000003d;font-weight:500;color:#dbdee1}
   #menu{max-height:80vh;overflow-y:auto}
   #invBody .lbl{font-size:12px;font-weight:700;text-transform:uppercase;color:var(--muted);margin:6px 0 8px}
   .invRow{display:flex;gap:8px;background:#18181b;border-radius:8px;padding:4px}
@@ -513,12 +642,15 @@
   #menu .mslider .ml{grid-column:1/-1}
   #menu .mslider input{width:100%;padding:0;border:0;background:transparent;accent-color:var(--accent)}
   #menu .mslider .mval{font-size:12px;color:var(--muted);min-width:34px;text-align:right}
-  #menu div{padding:7px 10px;border-radius:4px;cursor:pointer;font-size:14px;display:flex;align-items:center;gap:8px}
-  #menu div:hover{background:var(--accent)}
+  #menu div{padding:7px 8px;border-radius:4px;cursor:pointer;font-size:14px;line-height:18px;display:flex;align-items:center;gap:8px}
+  #menu div:hover{background:var(--accent);color:#fff}
   #menu .ml{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:260px}
   #menu .mchk{width:18px;height:18px;border:2px solid #80848e;border-radius:4px;display:grid;place-items:center;font-size:12px;flex:none}
   #menu .mchk.on{background:var(--accent);border-color:var(--accent);color:#fff}
   #menu .marr{color:var(--muted);font-size:18px;line-height:1}
+  /* v47: ícone do item à direita e cinza, como no Discord (sem animação; só fica mais forte com o mouse em cima) */
+  #menu .mic{flex:none;width:18px;text-align:center;font-size:15px;line-height:18px;filter:grayscale(1);opacity:.75}
+  #menu div:hover .mic{opacity:1}
   #menu .rdot{width:11px;height:11px;border-radius:50%;flex:none}
   #menu .back{color:var(--muted)}
   #menu hr{border:0;border-top:1px solid #2a2a2f;margin:4px 6px}
@@ -628,7 +760,9 @@
   #notifBar .green{padding:5px 12px}
   #notifBar .ib{color:#fff}
   /* painel de baixo, igual Discord */
-  .upanel{margin:0 8px 8px;background:#1e1e22;border:1px solid #2c2c31;border-radius:10px;overflow:hidden;box-shadow:0 2px 10px #0005}
+  /* v47: um cartão só, por baixo da coluna de servidores e da lista de canais (de 8 px da borda da janela até o fim
+     da lista), 8 px acima do fundo: fundo #202024, borda #252529, cantos de 10 px (medido no print) */
+  .upanel{margin:0 8px 8px;background:var(--panel3);border:1px solid #252529;border-radius:10px;overflow:hidden;--cut:var(--panel3)}
   .ic{width:20px;height:20px;fill:currentColor;display:block}
   .ic .slash{stroke:#f23f43;stroke-width:2.6;stroke-linecap:round;fill:none;display:none}
   .ib{background:transparent;border:0;border-radius:6px;padding:6px;color:#b5bac1;display:grid;place-items:center}
@@ -639,72 +773,96 @@
   .ib.caret .ic{width:16px;height:16px}
   .grp{display:flex;align-items:center}
   /* painel de voz igual ao do Discord */
-  #voiceBox{background:transparent;border-bottom:1px solid #2c2c31;padding:12px 10px 10px;display:block;cursor:default}
-  .vtop{display:flex;align-items:center;gap:10px}
-  .sigbox{width:34px;height:34px;border-radius:8px;background:#26262b;display:grid;place-items:center;flex:none}
-  .vtop .sig{color:var(--green);width:20px;height:20px}
-  .vtop .info{cursor:pointer;min-width:0}
+  /* v47: medidas do print: sinal verde num quadradinho de 32 px, "Voz conectada" 16 px peso 600 verde, "CANAL / SERVIDOR"
+     13 px #abacb2; 4 botões de 32 px (fundo #2e2e33, borda #323236, cantos de 8 px, 8 px entre eles); linha #252529 */
+  #voiceBox{background:transparent;border-bottom:1px solid #252529;padding:13px 11px 12px;display:block;cursor:default}
+  .vtop{display:flex;align-items:center;gap:8px;height:32px}
+  .sigbox{width:32px;height:32px;border-radius:8px;background:#1d2726;display:grid;place-items:center;flex:none}
+  .vtop .sig{color:var(--vgreen);width:20px;height:20px}
+  .vtop .info{cursor:pointer;min-width:0;flex:1}
   .vtop .info:hover .st{text-decoration:underline}
-  .vnm{color:#23a55a;font-weight:600;font-size:16px;line-height:1.2}
-  #voiceRoom{font-size:13px;color:#b5bac1}
-  .vtop .ib{color:#b5bac1;padding:7px}
-  .vtop .ib .ic{width:22px;height:22px}
-  .vtop .ib.off{color:#b5bac1}
-  .vtop .ib.off .slash{stroke:#b5bac1}
+  .vnm{color:var(--vgreen);font-weight:600;font-size:15px;line-height:19px}
+  #voiceRoom{font-size:13px;line-height:16px;color:var(--text2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .vtop .ib{width:32px;height:32px;padding:0;color:var(--text2);flex:none}
+  .vtop .ib .ic{width:20px;height:20px}
+  .vtop .ib.off{color:var(--text2)}
+  .vtop .ib.off .slash{stroke:var(--text2)}
   #btnLeave2:hover{color:#f23f43}
   .vbtns{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:12px}
-  .vbtns button{background:#29292e;border:0;border-radius:8px;height:38px;padding:0;color:#e3e5e8;display:grid;place-items:center}
-  .vbtns button .ic{width:22px;height:22px}
-  .vbtns button:hover{background:#323238;filter:none}
-  .vbtns button.on{background:var(--green);color:#fff}
+  .vbtns button{background:#2e2e33;border:1px solid #323236;border-radius:8px;height:32px;padding:0;color:#fbfbfb;display:grid;place-items:center}
+  .vbtns button .ic{width:20px;height:20px}
+  .vbtns button:hover{background:#36363c;filter:none}
+  .vbtns button.on{background:var(--green);border-color:var(--green);color:#fff}
   .vbtns button.off{color:#f23f43}
   .vbtns button.off .slash,.vbtns button.idle .slash{display:inline}
-  .vbtns button.idle .slash{stroke:#e3e5e8;stroke-width:2.2}
-  .upanel .mebox{background:transparent;padding:10px 8px 10px 10px;gap:2px}
-  .upanel .mebox .av{width:36px;height:36px}
-  .upanel .mebox .info{cursor:pointer;border-radius:6px;padding:2px 6px;margin-left:4px}
+  .vbtns button.idle .slash{stroke:#fbfbfb;stroke-width:2.2}
+  /* v47: linha do usuário (56 px): foto de 40 px com a bolinha, nome 16 px negrito, status 13 px #abacb2;
+     microfone/fone com a setinha e a engrenagem, ícones de 20 px em #abacb2 */
+  .upanel .mebox{background:transparent;height:56px;padding:0 11px 0 6px;gap:0}
+  .upanel .mebox .av{width:40px;height:40px}
+  .upanel .mebox .av .dot{width:18px;height:18px;right:-3px;bottom:-3px}
+  .upanel .mebox .info{cursor:pointer;border-radius:6px;padding:2px 4px;margin-left:4px}
   .upanel .mebox .info:hover{background:#2a2a2f}
-  .upanel .mebox .nm{font-size:16px;font-weight:700}
-  .upanel .mebox .st{font-size:13px;display:flex;align-items:center;gap:4px}
-  .upanel .mebox .st.invoice{color:var(--green)}
+  .upanel .mebox .nm{font-size:15px;line-height:20px;font-weight:700;color:#fbfbfb}
+  .upanel .mebox .st{font-size:12px;line-height:16px;display:flex;align-items:center;gap:4px;color:var(--text2)}
+  .upanel .mebox .st.invoice{color:var(--text2)}
+  .upanel .mebox .st.invoice svg{color:var(--vgreen)}
   .upanel .mebox .st svg{width:14px;height:14px;fill:currentColor;flex:none}
-  .upanel .mebox .ib .ic{width:22px;height:22px}
+  .upanel .mebox .ib{width:32px;height:32px;padding:0;color:var(--text2)}
+  .upanel .mebox .ib .ic{width:20px;height:20px}
+  .upanel .mebox .ib.caret{width:20px;margin-left:-2px}
   .upanel .mebox .ib.caret .ic{width:16px;height:16px}
-  /* botões mais juntos (igual Discord) pra sobrar espaço pro nome inteiro */
-  .upanel .mebox .ib{padding:5px}
-  .upanel .mebox .ib.caret{padding:5px 1px;margin-left:-5px}
-  .upanel .mebox .info{flex:1;min-width:0;margin-left:2px}
+  .upanel .mebox .grp{margin-right:4px}
+  .upanel .mebox .info{flex:1;min-width:0}
   .upanel .mebox .nm{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   /* barra dos servidores (início = mensagens diretas) */
-  #rail{width:72px;flex:none;background:var(--bg);display:flex;flex-direction:column;align-items:center;padding-top:12px;gap:8px}
-  .rbtn{position:relative;width:48px;height:48px;border-radius:50%;background:var(--panel2);display:grid;place-items:center;cursor:pointer;font-weight:700;font-size:15px;transition:border-radius .15s,background .15s}
-  .rbtn:hover,.rbtn.cur{border-radius:16px;background:var(--accent)}
-  .rbtn::before{content:'';position:absolute;left:-16px;width:8px;height:0;border-radius:0 4px 4px 0;background:#fff;transition:height .15s}
+  /* v47: coluna de 72 px igual a do print: ícones de 40×40 com cantos de 12 px (quadrado arredondado), 8 px entre eles;
+     pílula branca de 4 px na borda (8 px = não lido, 20 px = mouse em cima, 40 px = aberto); contador vermelho no canto
+     de baixo com a borda da cor do fundo ("recortado"); alto-falante num círculo preto quando tem gente em call */
+  #rail{background:var(--bg);display:flex;flex-direction:column;align-items:center;padding:0 0 8px;gap:8px;overflow-y:auto;overflow-x:hidden;scrollbar-width:none;min-height:0}
+  .rbtn{position:relative;flex:none;width:40px;height:40px;border-radius:12px;background:var(--line1);color:var(--text);display:grid;place-items:center;cursor:pointer;font-weight:600;font-size:14px;transition:background-color .12s}
+  .rbtn:hover,.rbtn.cur{background:var(--accent)}
+  .rbtn::before{content:'';position:absolute;left:-16px;top:50%;width:4px;height:0;border-radius:0 4px 4px 0;background:#fbfbfb;transform:translateY(-50%)}
   .rbtn:hover::before{height:20px}
   .rbtn.cur::before{height:40px}
   .rbtn.unread:not(.cur)::before{height:8px}
-  .rbtn svg{width:28px;height:28px;fill:#fff}
-  .rbadge{position:absolute;right:-4px;bottom:-4px;background:var(--red);color:#fff;font-size:12px;font-weight:700;border-radius:10px;padding:0 5px;min-width:20px;height:20px;line-height:15px;text-align:center;border:3px solid var(--bg)}
-  .rsep{width:32px;height:2px;background:var(--line);border-radius:1px}
+  .rbtn.unread:not(.cur):hover::before{height:20px}
+  .rbtn svg{width:26px;height:26px;fill:#fff}
+  .rbadge{position:absolute;right:-3px;bottom:-3px;background:var(--cnt);color:#fff;font-size:12px;font-weight:700;border-radius:11px;padding:0 4px;min-width:22px;height:22px;line-height:16px;text-align:center;border:3px solid var(--bg)}
+  .rbtn.voice::after{content:'';position:absolute;right:-2px;top:-2px;width:20px;height:20px;border-radius:50%;border:2px solid var(--bg);box-sizing:border-box;
+    background:#000 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='%23fff' d='M3 9v6h4l5 5V4L7 9H3zm13.5 3A4.5 4.5 0 0 0 14 8v8a4.5 4.5 0 0 0 2.5-4zM14 3.23v2.06a7 7 0 0 1 0 13.42v2.06A9 9 0 0 0 14 3.23z'/%3E%3C/svg%3E") center/11px no-repeat}
+  .rbtn.voice.me::after{background-color:var(--green)}
+  .rsep{width:32px;height:1px;flex:none;background:var(--line1)}
   .side{flex:1;display:flex;flex-direction:column;min-height:0}
-  .dmSearch{padding:10px;border-bottom:1px solid var(--bg);min-height:52px;display:flex;align-items:center}
-  .dmSearch input{width:100%;padding:6px 8px;font-size:13px;border:0;border-radius:6px}
-  .dmItem{gap:12px;padding:9px 10px;font-size:16px;margin-top:8px}
-  .dmItem svg{width:22px;height:22px;fill:currentColor;flex:none}
-  .dmItem .cnt,.dm .cnt{background:var(--red);color:#fff;border-radius:9px;font-size:12px;font-weight:700;padding:0 6px}
-  .dm{display:flex;align-items:center;gap:12px;padding:6px 8px;border-radius:6px;cursor:pointer;color:var(--muted);margin:1px 0;background-size:cover}
-  .dm:hover{background-color:var(--panel2);color:var(--text)}
-  .dm.cur{background-color:#29292e;color:var(--text)}
+  /* v47: lado das mensagens diretas no mesmo desenho da lista de canais (cabeçalho de 48 px, linhas de 42 px) */
+  .dmSearch{height:49px;flex:none;padding:0 10px;border-bottom:1px solid var(--line1);display:flex;align-items:center}
+  .dmSearch input{width:100%;height:28px;padding:0 8px;font-size:14px;border:1px solid #252529;border-radius:8px;background:#1e1e22;color:var(--text)}
+  .dmSearch input::placeholder{color:var(--text2)}
+  .dmItem{gap:12px;height:42px;padding:0 8px;font-size:15px;margin-top:8px}
+  .dmItem svg{width:24px;height:24px;fill:currentColor;flex:none}
+  .dmItem .cnt,.dm .cnt{background:var(--cnt);color:#fff;border-radius:9px;font-size:12px;font-weight:700;padding:0 6px}
+  .dm{display:flex;align-items:center;gap:12px;height:42px;padding:0 8px;border-radius:8px;cursor:pointer;color:var(--muted);margin:0 0 2px;background-size:cover;--cut:var(--bg)}
+  .dm:hover{background-color:var(--hov);color:#dbdcdf;--cut:var(--hov)}
+  .dm.cur{background-color:var(--sel);color:var(--text);--cut:var(--sel)}
   .dm.unread{color:var(--text)}
   .dm.unread .nm{font-weight:700}
-  .dm .nm{font-size:16px}
-  .dm .st.invoice{color:var(--green)}
+  .dm .nm{font-size:15px;font-weight:500}
+  .dm .st{color:var(--muted);font-size:13px}
+  .dm .st.invoice{color:var(--vgreen)}
   .dm .x{visibility:hidden;padding:0 4px;font-size:12px}
   .dm:hover .x{visibility:visible}
-  #chatIcon .av{width:24px;height:24px;font-size:12px}
-  #chatIcon .av .dot{width:11px;height:11px;border-width:2px;border-color:var(--panel2)}
+  #chatIcon{display:flex;align-items:center;color:var(--muted)}
+  #chatIcon{margin:0 0 0 -2px}
+  #chatIcon > svg{width:22px;height:22px}
+  #chatIcon .av{width:24px;height:24px;font-size:12px;--cut:var(--panel)}
+  #chatIcon .av .dot{width:12px;height:12px;border-width:2px}
   .chatstart .big.av{font-size:34px;width:80px;height:80px}
-  #chatHead .ib .ic{width:22px;height:22px}
+  /* v47: ícones do cabeçalho do chat: 24 px em #96979e, um a cada 40 px; o da lista de membros fica branco quando ela está aberta */
+  #chatHead .ib{width:24px;height:24px;padding:0;margin-left:8px;color:var(--icon)}
+  #chatHead .ib:hover{background:transparent;color:#dbdcdf}
+  #chatHead #btnMembers.shown,#chatHead #dmProfBtn.shown{color:#fbfbfb}
+  #chatHead .ib .ic{width:24px;height:24px}
+  #chatTitle{overflow:hidden;text-overflow:ellipsis;min-width:0}
   #friendsHome{flex:1;display:flex;flex-direction:column;min-height:0}
   .fhTabs{display:flex;gap:6px;margin-left:12px}
   .fhTabs button{background:transparent;border:0;color:var(--muted);padding:3px 10px;border-radius:6px;font-weight:600}
@@ -714,7 +872,7 @@
   #fhList{padding:0 20px 20px}
   #fhList .friend{border-top:1px solid var(--line);border-radius:0;padding:10px 8px;cursor:pointer}
   #fhList .friend:hover{border-radius:8px}
-  #fhList .friend .icon{font-size:17px;background:var(--panel);border-radius:50%;width:36px;height:36px}
+  #fhList .friend .icon{font-size:17px;background:var(--panel);border-radius:50%;width:36px;height:36px;display:grid;place-items:center;padding:0;margin-left:10px}
   #fhAdd{padding:16px 20px;border-bottom:1px solid var(--line)}
   #fhAdd .row{display:flex;gap:8px;margin-top:8px}
   #fhAdd input{flex:1}
@@ -738,9 +896,17 @@
   .anSub{border-top:1px solid var(--line)}
   .anEmpty{text-align:center;color:var(--muted);padding:20px 10px}
   .anEmpty b{display:block;color:var(--text);font-size:16px;margin-bottom:6px}
-  @media (max-width:1100px){ #dmProfile,#activeNow{display:none} }
-  @media (max-width:1200px){ nav{width:260px} }
-  @media (max-width:900px){ #friendsPanel{width:200px} nav{width:220px} }
+  /* v47: janela menor: perfil da DM e "Ativo agora" somem (e o cabeçalho volta pro tamanho do chat); a lista de canais
+     estreita; a lista de membros, abaixo de 1200 px, o app esconde e o botão do cabeçalho mostra (ver renderDms) */
+  @media (max-width:1100px){ #dmProfile,#activeNow{display:none} #app[data-side=perfil],#app[data-side=ativo]{--sideW:0px} }
+  @media (max-width:1000px){ #app{grid-template-columns:72px 261px minmax(0,1fr) auto} }
+  @media (max-width:800px){ #app{grid-template-columns:72px 221px minmax(0,1fr) auto;--memW:221px} }
+  /* v47: botões das listas (amigos, pedidos) com ícone no lugar do emoji */
+  .friend button.icon svg,#fhList .friend .icon svg{width:18px;height:18px;fill:currentColor;display:block}
+  .friend button.icon{color:var(--text2)}
+  .friend button.icon:hover{color:var(--text);background:#2e2e33}
+  .friend button.okb:hover{color:var(--green)}
+  .friend button.nob:hover,.friend button.x:hover{color:var(--red)}
   /* v45 (L5): enfeites animados ficam parados enquanto você transmite a tela ou com a janela escondida (sobra PC pro jogo e pra live) */
   body.calm .orb,body.calm .ns-arco,body.calm .ns-ouro,body.calm [class*="deco-"]::after,body.calm .pfx i,body.calm .pfx::before,body.calm #liveBadge .lbDot{animation-play-state:paused!important}
   /* v45: quem pediu "menos movimento" no Windows não vê os enfeites se mexendo */
@@ -798,6 +964,13 @@
 </div>
 
 <div id="app" hidden>
+  <!-- v47: barra do topo (igual a do Discord novo): lupa, a "aba" do lugar aberto e a caixa de entrada -->
+  <div id="topbar">
+    <button class="tbb" id="tbSearch" title="Buscar"><svg class="ic" viewBox="0 -960 960 960"><path d="M784-120 532-372q-30 24-69 38t-83 14q-109 0-184.5-75.5T120-580q0-109 75.5-184.5T380-840q109 0 184.5 75.5T640-580q0 44-14 83t-38 69l252 252-56 56ZM380-400q75 0 127.5-52.5T560-580q0-75-52.5-127.5T380-760q-75 0-127.5 52.5T200-580q0 75 52.5 127.5T380-400Z"/></svg></button>
+    <div id="tbTab"><span id="tbIcon"></span><span id="tbName"></span></div>
+    <span class="tbFill"></span>
+    <button class="tbb" id="tbInbox" title="Caixa de entrada"><svg class="ic" viewBox="0 0 24 24"><path d="M19 3H4.99C3.88 3 3.01 3.89 3.01 5L3 19c0 1.1.88 2 1.99 2H19c1.1 0 2-.9 2-2V5c0-1.11-.9-2-2-2zm0 12h-4c0 1.66-1.35 3-3 3s-3-1.34-3-3H4.99V5H19v10z"/></svg><span class="tbDot" id="tbInboxDot" hidden></span></button>
+  </div>
   <!-- esquerda: calls (igual canais de voz) -->
   <div id="rail">
     <div class="rbtn" id="railHome" title="Mensagens diretas">
@@ -809,9 +982,11 @@
   </div>
   <nav>
     <div class="side" id="srvSide">
+      <!-- v47: ícone do servidor + nome + seta, e o botão de convidar à direita (igual Discord) -->
       <div class="srv" id="srvHead" title="Opções do servidor">
-        <div class="sn"><span id="srvName"></span> ⌄</div>
+        <div class="sn"><span class="srvIco" id="srvIco"></span><span id="srvName"></span><svg class="chev" viewBox="0 0 24 24"><path d="M16.59 8.59 12 13.17 7.41 8.59 6 10l6 6 6-6z"/></svg></div>
         <div class="st"><span id="status">conectando...</span></div>
+        <button class="ib srvInv" id="srvInvite" title="Convidar para o servidor"><svg class="ic" viewBox="0 0 24 24"><path d="M15 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm-9-2V7H4v3H1v2h3v3h2v-3h3v-2H6zm9 4c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z"/></svg></button>
       </div>
       <div class="scroll"><div id="chanTree"></div></div>
     </div>
@@ -823,6 +998,9 @@
         <div id="dmList"></div>
       </div>
     </div>
+  </nav>
+  <!-- v47: o painel de voz/usuário saiu de dentro da lista de canais: agora é um cartão por baixo da coluna de servidores
+       e da lista (igual Discord novo). Só mudou de lugar: os IDs e os botões são os mesmos -->
     <div class="upanel">
       <div id="voiceBox" hidden>
         <div class="vtop">
@@ -857,7 +1035,6 @@
         <button class="ib" id="btnSettings" title="Configurações"><svg class="ic" viewBox="0 0 24 24"><path d="M19.14 12.94c.04-.3.06-.61.06-.94s-.02-.64-.07-.94l2.03-1.58a.5.5 0 0 0 .12-.61l-1.92-3.32a.5.5 0 0 0-.59-.22l-2.39.96c-.5-.38-1.03-.7-1.62-.94l-.36-2.54a.48.48 0 0 0-.48-.41h-3.84a.47.47 0 0 0-.47.41l-.36 2.54c-.59.24-1.13.57-1.62.94l-2.39-.96a.48.48 0 0 0-.59.22L2.74 8.87a.48.48 0 0 0 .12.61l2.03 1.58c-.05.3-.09.63-.09.94s.02.64.07.94l-2.03 1.58a.5.5 0 0 0-.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.24.41.48.41h3.84c.24 0 .44-.17.47-.41l.36-2.54c.59-.24 1.13-.56 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32a.5.5 0 0 0-.12-.61zM12 15.6a3.6 3.6 0 1 1 0-7.2 3.6 3.6 0 0 1 0 7.2z"/></svg></button>
       </div>
     </div>
-  </nav>
 
   <!-- meio -->
   <main>
@@ -876,9 +1053,11 @@
         <div id="upBar" hidden></div>
         <div id="replyBar" hidden><span id="replyText"></span><button class="ib" id="replyCancel" title="Cancelar">✕</button></div>
         <div class="box" id="composeBox">
-          <button class="icon" id="btnAttach" title="Mandar foto, vídeo, áudio ou arquivo (até 25 MB)">➕</button>
+          <!-- v47: ícones no lugar dos emojis (igual Discord); o de emoji abre a mesma grade de emojis das reações -->
+          <button class="icon" id="btnAttach" title="Mandar foto, vídeo, áudio ou arquivo (até 25 MB)"><svg viewBox="0 0 24 24"><path d="M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z"/></svg></button>
           <textarea id="msgInput" rows="1" maxlength="2000" placeholder="Conversar em #chat-geral"></textarea>
-          <button class="icon" id="btnRec" title="Gravar mensagem de voz">🎙️</button>
+          <button class="icon" id="btnEmoji" title="Escolher emoji"><svg viewBox="0 0 24 24"><path d="M11.99 2C6.47 2 2 6.48 2 12s4.47 10 9.99 10C17.52 22 22 17.52 22 12S17.52 2 11.99 2zm3.51 6a1.5 1.5 0 1 1 0 3 1.5 1.5 0 0 1 0-3zm-7 0a1.5 1.5 0 1 1 0 3 1.5 1.5 0 0 1 0-3zm3.5 9.5c-2.33 0-4.31-1.46-5.11-3.5h10.22c-.8 2.04-2.78 3.5-5.11 3.5z"/></svg></button>
+          <button class="icon" id="btnRec" title="Gravar mensagem de voz"><svg viewBox="0 0 24 24"><path d="M12 14c1.66 0 2.99-1.34 2.99-3L15 5c0-1.66-1.34-3-3-3S9 3.34 9 5v6c0 1.66 1.34 3 3 3zm5.3-3c0 3-2.54 5.1-5.3 5.1S6.7 14 6.7 11H5c0 3.41 2.72 6.23 6 6.72V21h2v-3.28c3.28-.48 6-3.3 6-6.72h-1.7z"/></svg></button>
         </div>
         <div id="recBar" hidden>
           <div class="dotrec"></div><span id="recTime">0:00</span>
@@ -1111,7 +1290,7 @@
         <label class="radio"><input type="radio" name="inProf" value="iso"><div><b>Isolamento de Voz</b><div class="tip">Só a sua linda voz: o app limpa o ruído de fundo</div></div></label>
         <label class="radio"><input type="radio" name="inProf" value="studio"><div><b>Estúdio</b><div class="tip">Áudio puro: microfone aberto e sem processamento</div></div></label>
         <label class="radio"><input type="radio" name="inProf" value="custom"><div><b>Personalizado</b><div class="tip">Modo avançado: me dê todos os botões e mostradores!</div></div></label>
-        <div class="tog"><div><b>🤖 Supressão de ruído com IA</b><div class="tip" id="aiNsTip">Igual o Krisp do Discord: tira teclado, ventilador, barulho da rua e deixa só a sua voz. Roda no seu PC (o áudio não vai pra nenhum servidor). Vale com a supressão de ruído ligada.</div></div><input type="checkbox" class="tsw" id="optAiNs"></div>
+        <div class="tog"><div><b>🤖 Supressão de ruído com IA</b><!-- v47: sem citar o nome do Discord na tela --><div class="tip" id="aiNsTip">Tira teclado, ventilador, barulho da rua e deixa só a sua voz. Roda no seu PC (o áudio não vai pra nenhum servidor). Vale com a supressão de ruído ligada.</div></div><input type="checkbox" class="tsw" id="optAiNs"></div>
         <div id="customBox">
           <div class="tog"><div><b>Ajustar Automaticamente a Sensibilidade de Entrada</b><div class="tip">Controla quanto som o app transmite do seu microfone. Fale pra testar: se o medidor ficar verde, o app está transmitindo sua voz.</div></div><input type="checkbox" class="tsw" id="optAutoSens"></div>
           <div class="sensw"><div class="bars sens" id="sensMeter"></div><input type="range" class="slider" id="sensSlider" min="-100" max="0" step="1" title="Sensibilidade"></div>
@@ -1181,7 +1360,7 @@
 
 <script>
 // aumente a cada atualização: os .exe dos amigos baixam sozinhos quando o número sobe
-const APP_VERSION = 46;
+const APP_VERSION = 47; // v47: visual igual ao Discord novo (só a aparência; o protocolo entre os PCs não mudou)
 const $ = id => document.getElementById(id);
 const PREFIX = 'telacall-v1-';
 const ICE = { iceServers: [
@@ -1389,6 +1568,61 @@ function avatar(name, dotClass, code) {
   return av;
 }
 function el(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
+// v47: ícones desenhados direto no código. Quase todos são do Material Icons (Google, licença Apache 2.0); o "#" dos
+// canais é um # inclinado simples feito à mão. Nenhum desenho ou arquivo do Discord.
+const ICO = {
+  hash: '<svg viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" d="M10.2 4 8.3 20M16.2 4l-1.9 16M4.6 9h15.6M3.9 15h15.6"/></svg>',
+  spk: '<svg viewBox="0 0 24 24"><path d="M3 9v6h4l5 5V4L7 9H3zm13.5 3A4.5 4.5 0 0 0 14 7.97v8.05A4.47 4.47 0 0 0 16.5 12zM14 3.23v2.06a7 7 0 0 1 0 13.42v2.06A9 9 0 0 0 14 3.23z"/></svg>',
+  gear: '<svg viewBox="0 0 24 24"><path d="M19.14 12.94c.04-.3.06-.61.06-.94s-.02-.64-.07-.94l2.03-1.58a.5.5 0 0 0 .12-.61l-1.92-3.32a.5.5 0 0 0-.59-.22l-2.39.96c-.5-.38-1.03-.7-1.62-.94l-.36-2.54a.48.48 0 0 0-.48-.41h-3.84a.47.47 0 0 0-.47.41l-.36 2.54c-.59.24-1.13.57-1.62.94l-2.39-.96a.48.48 0 0 0-.59.22L2.74 8.87a.48.48 0 0 0 .12.61l2.03 1.58c-.05.3-.09.63-.09.94s.02.64.07.94l-2.03 1.58a.5.5 0 0 0-.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.24.41.48.41h3.84c.24 0 .44-.17.47-.41l.36-2.54c.59-.24 1.13-.56 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32a.5.5 0 0 0-.12-.61zM12 15.6a3.6 3.6 0 1 1 0-7.2 3.6 3.6 0 0 1 0 7.2z"/></svg>',
+  invite: '<svg viewBox="0 0 24 24"><path d="M15 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm-9-2V7H4v3H1v2h3v3h2v-3h3v-2H6zm9 4c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z"/></svg>',
+  chev: '<svg viewBox="0 0 24 24"><path d="M16.59 8.59 12 13.17 7.41 8.59 6 10l6 6 6-6z"/></svg>',
+  plus: '<svg viewBox="0 0 24 24"><path d="M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z"/></svg>',
+  react: '<svg viewBox="0 0 24 24"><path d="M7 9.5C7 8.67 7.67 8 8.5 8s1.5.67 1.5 1.5S9.33 11 8.5 11 7 10.33 7 9.5zm5 8c2.33 0 4.31-1.46 5.11-3.5H6.89c.8 2.04 2.78 3.5 5.11 3.5zm3.5-6.5c.83 0 1.5-.67 1.5-1.5S16.33 8 15.5 8 14 8.67 14 9.5s.67 1.5 1.5 1.5zM22 1h-2v2h-2v2h2v2h2V5h2V3h-2V1zm-2 11c0 4.42-3.58 8-8 8s-8-3.58-8-8 3.58-8 8-8c1.46 0 2.82.4 4 1.08V2.84A9.9 9.9 0 0 0 11.99 2C6.47 2 2 6.48 2 12s4.47 10 9.99 10C17.52 22 22 17.52 22 12c0-1.05-.17-2.05-.47-3h-2.13c.38.93.6 1.94.6 3z"/></svg>',
+  reply: '<svg viewBox="0 0 24 24"><path d="M10 9V5l-7 7 7 7v-4.1c5 0 8.5 1.6 11 5.1-1-5-4-10-11-11z"/></svg>',
+  edit: '<svg viewBox="0 0 24 24"><path d="M3 17.25V21h3.75L17.81 9.94l-3.75-3.75L3 17.25zM20.71 7.04a1 1 0 0 0 0-1.41l-2.34-2.34a1 1 0 0 0-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83z"/></svg>',
+  smile: '<svg viewBox="0 0 24 24"><path d="M11.99 2C6.47 2 2 6.48 2 12s4.47 10 9.99 10C17.52 22 22 17.52 22 12S17.52 2 11.99 2zm3.51 6a1.5 1.5 0 1 1 0 3 1.5 1.5 0 0 1 0-3zm-7 0a1.5 1.5 0 1 1 0 3 1.5 1.5 0 0 1 0-3zm3.5 9.5c-2.33 0-4.31-1.46-5.11-3.5h10.22c-.8 2.04-2.78 3.5-5.11 3.5z"/></svg>',
+  more: '<svg viewBox="0 0 24 24"><path d="M6 10a2 2 0 1 0 0 4 2 2 0 0 0 0-4zm12 0a2 2 0 1 0 0 4 2 2 0 0 0 0-4zm-6 0a2 2 0 1 0 0 4 2 2 0 0 0 0-4z"/></svg>',
+  moreV: '<svg viewBox="0 0 24 24"><path d="M12 8a2 2 0 1 0 0-4 2 2 0 0 0 0 4zm0 2a2 2 0 1 0 0 4 2 2 0 0 0 0-4zm0 6a2 2 0 1 0 0 4 2 2 0 0 0 0-4z"/></svg>',
+  micOff: '<svg viewBox="0 0 24 24"><path d="M19 11h-1.7c0 .74-.16 1.43-.43 2.05l1.23 1.23c.56-.98.9-2.09.9-3.28zm-4.02.17c0-.06.02-.11.02-.17V5c0-1.66-1.34-3-3-3S9 3.34 9 5v.18l5.98 5.99zM4.27 3 3 4.27l6.01 6.01V11c0 1.66 1.33 3 2.99 3 .22 0 .44-.03.65-.08l1.66 1.66c-.71.33-1.5.52-2.31.52-2.76 0-5.3-2.1-5.3-5.1H5c0 3.41 2.72 6.23 6 6.72V21h2v-3.28c.91-.13 1.77-.45 2.54-.9L19.73 21 21 19.73 4.27 3z"/></svg>',
+  pad: '<svg viewBox="0 0 24 24"><path d="m21.58 16.09-1.09-7.66A4 4 0 0 0 16.53 5H7.47C5.48 5 3.79 6.46 3.51 8.43l-1.09 7.66C2.2 17.63 3.39 19 4.94 19c.68 0 1.32-.27 1.8-.75L9 16h6l2.25 2.25c.48.48 1.13.75 1.8.75 1.56 0 2.75-1.37 2.53-2.91zM11 11H9v2H8v-2H6v-1h2V8h1v2h2v1zm4-1a1 1 0 1 1 0-2 1 1 0 0 1 0 2zm2 3a1 1 0 1 1 0-2 1 1 0 0 1 0 2z"/></svg>',
+  chat: '<svg viewBox="0 0 24 24"><path d="M20 2H4a2 2 0 0 0-2 2v18l4-4h14a2 2 0 0 0 2-2V4a2 2 0 0 0-2-2z"/></svg>',
+  call: '<svg viewBox="0 0 24 24"><path d="M6.62 10.79a15.15 15.15 0 0 0 6.59 6.59l2.2-2.2a1 1 0 0 1 1.02-.24c1.12.37 2.33.57 3.57.57a1 1 0 0 1 1 1V20a1 1 0 0 1-1 1A17 17 0 0 1 3 4a1 1 0 0 1 1-1h3.5a1 1 0 0 1 1 1c0 1.25.2 2.45.57 3.57a1 1 0 0 1-.25 1.02l-2.2 2.2z"/></svg>',
+  close: '<svg viewBox="0 0 24 24"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>',
+  ok: '<svg viewBox="0 0 24 24"><path d="M9 16.17 4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z"/></svg>',
+  friends: '<svg viewBox="0 0 24 24"><path d="M13 10a4 4 0 1 0-8 0 4 4 0 0 0 8 0zm-4 6c-3.3 0-7 1.6-7 4v2h14v-2c0-2.4-3.7-4-7-4zm7.5-3a3.5 3.5 0 1 0 0-7v7zm1.2 3.1c1.3.8 2.3 2 2.3 3.9v2h3v-2c0-2-2.4-3.4-5.3-3.9z"/></svg>',
+};
+// v47: cria o <svg> de um ícone da lista acima (o texto é fixo, escrito aqui; nada que venha de outro PC entra nele)
+function ico(k, cls) { const t = document.createElement('template'); t.innerHTML = ICO[k]; const s = t.content.firstChild; if (cls) s.setAttribute('class', cls); return s; }
+// v47: botão só com ícone (substitui os botões com emoji nas listas)
+function icoBtn(cls, k, title, fn) { const b = el('button', cls); b.appendChild(ico(k)); b.title = title; if (fn) b.onclick = fn; return b; }
+// v47: janela estreita (menos de 1200 px): a lista de membros se esconde sozinha (ver renderDms e o botão de membros)
+const narrowWin = matchMedia('(max-width:1199px)');
+// v47: dicas (tooltips) iguais às do Discord nos botões: aparecem na hora, em cima do botão (na coluna de servidores,
+// à direita dele). Usa o próprio "title" do botão; enquanto a dica está na tela, o title sai, pra não aparecer a dica
+// do Windows junto, e volta quando o mouse sai (se o app não tiver trocado o texto nesse meio tempo)
+const tipBox = el('div'); tipBox.id = 'tip'; tipBox.hidden = true; document.body.appendChild(tipBox);
+let tipEl = null;
+function hideTip() {
+  if (tipEl) { if (!tipEl.hasAttribute('title') && tipEl.dataset.tip) tipEl.setAttribute('title', tipEl.dataset.tip); delete tipEl.dataset.tip; }
+  tipEl = null; tipBox.hidden = true;
+}
+document.addEventListener('mouseover', e => {
+  const t = e.target.closest?.('button[title],.rbtn[title],button[data-tip],.rbtn[data-tip]');
+  if (t === tipEl) return;
+  hideTip();
+  if (!t || !t.title) return;
+  tipEl = t; t.dataset.tip = t.title; t.removeAttribute('title');
+  tipBox.textContent = t.dataset.tip; tipBox.className = ''; tipBox.hidden = false;
+  const r = t.getBoundingClientRect(), w = tipBox.offsetWidth, h = tipBox.offsetHeight;
+  if (t.classList.contains('rbtn')) { tipBox.className = 'right'; tipBox.style.left = r.right + 14 + 'px'; tipBox.style.top = r.top + r.height / 2 - h / 2 + 'px'; return; }
+  const x = Math.max(8, Math.min(r.left + r.width / 2 - w / 2, innerWidth - w - 8));
+  // v47: nos botões da barra de cima e do cabeçalho do chat a dica sai embaixo (igual Discord); nos outros, em cima
+  let y = r.top - h - 8; if (y < 4 || t.closest('.callhead, #topbar')) { y = r.bottom + 8; tipBox.className = 'below'; }
+  tipBox.style.left = x + 'px'; tipBox.style.top = y + 'px';
+  tipBox.style.setProperty('--tx', Math.max(10, Math.min(w - 10, r.left + r.width / 2 - x)) + 'px');
+});
+document.addEventListener('mouseout', e => { if (tipEl && !tipEl.contains(e.relatedTarget)) hideTip(); });
+document.addEventListener('mousedown', hideTip, true);
 const codeOf = id => typeof id === 'string' && id.startsWith(PREFIX) ? id.slice(PREFIX.length) : null;
 const isFriend = code => friends.some(f => f.code === code);
 const friendName = code => friends.find(f => f.code === code)?.name || online.get(code)?.name || code;
@@ -1407,7 +1641,8 @@ async function copy(text) {
   try { await navigator.clipboard.writeText(text); toast('Copiado: ' + text); }
   catch { prompt('Copie:', text); }
 }
-function setStatus(t) { $('status').textContent = t; }
+// v47: igual Discord, o estado da conexão só aparece (embaixo do nome do servidor) quando NÃO está tudo certo
+function setStatus(t) { $('status').textContent = t; $('status').parentElement.classList.toggle('ok', t === 'online'); }
 
 // ---------- início ----------
 $('setupName').addEventListener('input', () => {
@@ -2054,9 +2289,9 @@ function renderFriends() {
     const d = el('div', 'friend');
     const info = el('div', 'info');
     info.append(el('div', 'nm', r.name || code), el('div', 'st', (r.user ? '@' + r.user + ' · ' : '') + 'quer ser seu amigo'));
-    const ok = el('button', 'icon', '✅'); ok.title = 'Aceitar'; ok.onclick = () => addFriend(code, r.name);
-    const no = el('button', 'icon', '❌'); no.title = 'Recusar';
-    no.onclick = () => { requests.delete(code); try { r.conn.close(); } catch {} renderFriends(); };
+    // v47: ícones no lugar dos emojis ✅ ❌
+    const ok = icoBtn('icon okb', 'ok', 'Aceitar', () => addFriend(code, r.name));
+    const no = icoBtn('icon nob', 'close', 'Recusar', () => { requests.delete(code); try { r.conn.close(); } catch {} renderFriends(); });
     d.append(avatar(r.name), info, ok, no); rb.appendChild(d);
   }
   $('reqBox').hidden = requests.size === 0;
@@ -2073,12 +2308,10 @@ function renderFriends() {
     if (isBanned(f.code)) continue;
     const o = online.get(f.code), ready = o && o.theyAdded;
     const extra = [];
-    const dmb = el('button', 'icon', '💬'); dmb.title = 'Mensagem privada'; dmb.onclick = () => openDm(f.code); extra.push(dmb);
-    if (ready) {
-      const c = el('button', 'icon', '📞'); c.title = room ? 'Chamar pra sua call' : 'Chamar pra call';
-      c.onclick = () => callFriend(f.code); extra.push(c);
-    }
-    const x = el('button', 'icon x', '✕'); x.title = 'Remover amigo'; x.onclick = () => removeFriend(f.code); extra.push(x);
+    // v47: ícones no lugar dos emojis 💬 📞 ✕ (só aparecem passando o mouse, como antes)
+    extra.push(icoBtn('icon', 'chat', 'Mensagem privada', () => openDm(f.code)));
+    if (ready) extra.push(icoBtn('icon', 'call', room ? 'Chamar pra sua call' : 'Chamar pra call', () => callFriend(f.code)));
+    extra.push(icoBtn('icon x', 'close', 'Remover amigo', () => removeFriend(f.code)));
     if (o) people.push({ code: f.code, name: f.name, dot: ready ? 'on' : 'wait', extra,
                          status: ready ? (o.room ? 'VOZ' : '') : 'Pedido enviado, aguardando' });
     else offline.push({ code: f.code, name: f.name, dot: '', extra, status: '' });
@@ -2086,7 +2319,7 @@ function renderFriends() {
   const onNow = new Set();
   for (const [code, p] of presence) {
     if (now - p.seen >= PRESENCE_TTL || code === profile.code || isFriend(code) || requests.has(code) || isBanned(code)) continue;
-    const add = el('button', 'icon', '➕'); add.title = 'Adicionar amigo'; add.onclick = () => addFriend(code, p.name, p.user);
+    const add = icoBtn('icon', 'invite', 'Adicionar amigo', () => addFriend(code, p.name, p.user)); // v47: ícone no lugar do ➕
     people.push({ code, name: p.name, dot: 'on', extra: [add], status: p.room ? 'VOZ' : '' });
     onNow.add(code);
   }
@@ -2098,7 +2331,7 @@ function renderFriends() {
     if (name === code) continue; // nunca soubemos o nome: não dá pra mostrar direito
     const user = profOf(code)?.user || known[code]?.user || '';
     const extra = [];
-    if (user) { const add = el('button', 'icon', '➕'); add.title = 'Adicionar amigo'; add.onclick = () => addFriend(code, name, user); extra.push(add); }
+    if (user) extra.push(icoBtn('icon', 'invite', 'Adicionar amigo', () => addFriend(code, name, user))); // v47
     offline.push({ code, name, dot: '', extra, status: '' });
   }
 
@@ -2106,9 +2339,9 @@ function renderFriends() {
   const acts = [];
   for (const x of people) {
     const live = roomOfCode(x.code)?.live?.has(PREFIX + x.code) || (x.code === profile.code && screen && screenKind === 'screen');
-    const g = gameOf(x.code);
-    if (live) acts.push({ x, title: '🔴 Ao vivo', sub: roomOfCode(x.code)?.name || room?.name || 'na call', live: true });
-    else if (g) acts.push({ x, title: g.name, sub: g.since ? 'Jogando há ' + fmtElapsed(g.since) : 'Jogando agora' });
+    const g = gameOf(x.code), rn = roomOfCode(x.code)?.name || (x.code === profile.code ? room?.name : '') || '';
+    if (live) acts.push({ x, title: 'Ao vivo', room: rn || 'na call', live: true });
+    else if (g) acts.push({ x, title: g.name, since: g.since, room: rn });
   }
   $('actBox').hidden = !acts.length;
   $('actTitle').textContent = `Atividade — ${acts.length}`;
@@ -2116,10 +2349,21 @@ function renderFriends() {
   for (const a of acts) {
     const card = el('div', 'actCard' + (a.live ? ' live' : ''));
     const info = el('div', 'acInfo');
+    // v47: cartão igual ao do Discord: foto pequena + nome (cor do cargo); o jogo em negrito; controle + tempo em verde
+    // e a call em que a pessoa está. À direita, a capa do jogo, se ele estiver na lista de jogos do perfil da pessoa
+    const top = el('div', 'acTop');
     const nm = el('div', 'acName', nameOfCode(a.x.code) === a.x.code ? a.x.name : nameOfCode(a.x.code));
     const c = topColor(a.x.code); if (c) nm.style.color = c;
-    info.append(nm, el('div', 'acTitle', a.title), el('div', 'acSub', a.sub));
-    card.append(avatar(a.x.name, undefined, a.x.code), info);
+    top.append(avatar(a.x.name, undefined, a.x.code), nm);
+    const sub = el('div', 'acSub');
+    if (!a.live) {
+      const t = el('span', 'acTime'); t.appendChild(ico('pad'));
+      if (a.since) { const s = el('span', '', fmtShortElapsed(a.since)); s.dataset.gshort = a.since; t.appendChild(s); }
+      sub.appendChild(t);
+    }
+    if (a.room) { const rm = el('span', 'acRoom'); rm.append(ico('spk'), el('span', '', a.room)); sub.appendChild(rm); }
+    info.append(top, el('div', 'acTitle', a.title), sub);
+    card.append(info, gameArt(a.x.code, a.live ? '' : a.title));
     card.onclick = () => openProfile(a.x.code);
     card.oncontextmenu = ev => memberMenu(a.x.code, ev);
     al.appendChild(card);
@@ -2234,6 +2478,21 @@ const cleanGame = g => g && typeof g.name === 'string' && g.name.trim()
   ? { name: g.name.trim().slice(0, 60), since: Math.min(Number(g.since) || 0, Date.now()), store: String(g.store || '').slice(0, 12) } : null;
 const gameOf = code => code === profile?.code ? myGame : online.get(code)?.theyAdded ? online.get(code).game || null : null;
 const fmtElapsed = since => { const s = Math.max(0, Math.floor((Date.now() - since) / 1000)); const p = n => String(n).padStart(2, '0'); return `${Math.floor(s / 3600)}:${p(Math.floor(s / 60) % 60)}:${p(s % 60)}`; };
+// v47: tempo curto do cartão de "Atividade", igual Discord: 2:50 (menos de 1 hora) ou 1:02:50
+const fmtShortElapsed = since => { const s = Math.max(0, Math.floor((Date.now() - since) / 1000)); return s < 3600 ? `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}` : fmtElapsed(since); };
+// v47: capa do jogo no cartão de "Atividade": usa a mesma imagem da lista "jogos que eu gosto" do perfil da pessoa
+// (só se o jogo estiver lá; nada de buscar em site novo). Sem capa, um quadradinho com o controle
+function gameArt(code, name) {
+  const key = String(name || '').trim().toLowerCase(), p = profOf(code);
+  const g = key && [...(p?.games || []), ...(p?.wish || [])].find(x => x.name.trim().toLowerCase() === key);
+  const box = el('div', 'acArt');
+  if (g) {
+    const img = document.createElement('img'); img.alt = ''; img.src = gameHeader(g.id);
+    img.onerror = () => { img.remove(); box.appendChild(ico('pad')); };
+    box.appendChild(img);
+  } else box.appendChild(ico('pad'));
+  return box;
+}
 function gameLine(code) {
   const st = el('div', 'st game');
   st.innerHTML = '<svg viewBox="0 0 24 24"><path d="M7 6h10a5 5 0 0 1 0 10c-1.5 0-2.4-.8-3.2-1.7L13 13.5h-2l-.8.8C9.4 15.2 8.5 16 7 16A5 5 0 0 1 7 6zm0 3v1.5H5.5v1H7V13h1v-1.5h1.5v-1H8V9zm8.5.5a.9.9 0 1 0 0 1.8.9.9 0 0 0 0-1.8zm2 2a.9.9 0 1 0 0 1.8.9.9 0 0 0 0-1.8z"/></svg>';
@@ -2255,7 +2514,10 @@ async function pollGame() {
 setInterval(pollGame, 15000);
 setTimeout(pollGame, 3000);
 // relógio do "Jogando há 1:25:42" no perfil
-setInterval(() => document.querySelectorAll('[data-gsince]').forEach(e => { e.textContent = fmtElapsed(Number(e.dataset.gsince)); }), 1000);
+setInterval(() => {
+  document.querySelectorAll('[data-gsince]').forEach(e => { e.textContent = fmtElapsed(Number(e.dataset.gsince)); });
+  document.querySelectorAll('[data-gshort]').forEach(e => { e.textContent = fmtShortElapsed(Number(e.dataset.gshort)); }); // v47: cartões de Atividade
+}, 1000);
 function sendStatus() {
   const msg = statusMsg();
   for (const o of online.values()) if (o.theyAdded && o.conn.open) o.conn.send(msg);
@@ -2316,11 +2578,10 @@ function renderNav() {
   for (const cat of cats) {
     const open = !collapsed.has(cat.id);
     const h = el('div', 'sec cat' + (open ? '' : ' closed'));
-    const nm = el('span', 'cn'); nm.append(cat.name, el('span', 'chev', '▼'));
-    const cfg = el('button', 'icon cfg', '⚙️'); cfg.title = 'Opções da categoria';
-    cfg.onclick = e => { e.stopPropagation(); catMenu(cat, e); };
-    const add = el('button', 'icon', '+'); add.title = 'Criar canal';
-    add.onclick = e => { e.stopPropagation(); openChanModal(cat.id); };
+    // v47: nome + setinha logo depois (igual Discord); engrenagem e + viraram ícones
+    const nm = el('span', 'cn'); nm.append(el('span', 'ct', cat.name), ico('chev', 'chev'));
+    const cfg = icoBtn('icon cfg', 'gear', 'Opções da categoria', e => { e.stopPropagation(); catMenu(cat, e); });
+    const add = icoBtn('icon', 'plus', 'Criar canal', e => { e.stopPropagation(); openChanModal(cat.id); });
     h.append(nm);
     if (amAdmin()) h.append(cfg, add);
     h.onclick = () => { open ? collapsed.add(cat.id) : collapsed.delete(cat.id); save('collapsed', [...collapsed]); renderNav(); };
@@ -2335,7 +2596,7 @@ function renderNav() {
   // calls avulsas (chamada pelo 📞), fora dos canais
   const loose = [...rooms.values()].filter(r => !channels[r.id] && r.members.size);
   if (loose.length) {
-    box.appendChild(el('div', 'sec cat', 'Chamadas'));
+    const h = el('div', 'sec cat'); h.appendChild(el('span', 'cn')).appendChild(el('span', 'ct', 'Chamadas')); box.appendChild(h); // v47
     for (const r of loose) box.appendChild(chanRow({ id: r.id, type: 'voice', name: r.name, adhoc: true }, r));
   }
   tickTimers();
@@ -2347,7 +2608,10 @@ function chanRow(c, r) {
   if (c.type === 'text') {
     const cur = view.type === 'text' && view.id === c.id;
     const row = el('div', 'chan' + (cur ? ' cur' : '') + (!cur && isUnread(c.id) ? ' unread' : ''));
-    row.append(el('span', 'hash', '#'), el('span', 'rn', c.name));
+    // v47: "#" e alto-falante viraram ícones; no canal aberto (e passando o mouse) aparece o "convidar", igual Discord
+    row.append(el('span', 'hash'), el('span', 'rn', c.name));
+    row.firstChild.appendChild(ico('hash'));
+    if (!c.adhoc) row.appendChild(icoBtn('icon cfg inv', 'invite', 'Criar convite', e => { e.stopPropagation(); openInvite(); }));
     if (!c.adhoc && amAdmin()) row.appendChild(cfgBtn(c));
     row.onclick = () => openText(c.id);
     frag.appendChild(row);
@@ -2355,8 +2619,10 @@ function chanRow(c, r) {
   }
   const cur = room && room.id === c.id;
   const people = r ? r.members : new Map();
-  const row = el('div', 'chan' + (cur ? ' cur' : '') + (people.size ? ' active' : ''));
-  row.append(el('span', 'spk', '🔊'), el('span', 'rn', c.name));
+  // v47: estar na call não pinta o canal (igual Discord); ele só fica selecionado com a tela da call aberta
+  const row = el('div', 'chan' + (cur && view.type === 'call' ? ' cur' : '') + (people.size ? ' active' : ''));
+  row.append(el('span', 'spk'), el('span', 'rn', c.name));
+  row.firstChild.appendChild(ico('spk'));
   if (people.size && r.since) { const t = el('span', 'timer'); t.dataset.since = r.since; row.appendChild(t); }
   if (!c.adhoc && amAdmin()) row.appendChild(cfgBtn(c));
   row.title = cur ? 'Você está nesse canal (clique pra ver)' : 'Clique pra entrar';
@@ -2369,10 +2635,15 @@ function chanRow(c, r) {
     const code = codeOf(id);
     if (isBanned(code)) continue;
     const g = grantOf(code) || {};
-    const tags = g.smute ? ' 🔇🛡️' : (self ? micMuted : m?.muted) ? ' 🔇' : '';
     const isLive = r?.live?.has(id) || (self ? !!screen && screenKind === 'screen' : !!m?.live);
-    const nm = el('span', 'wn', name + tags); const c = topColor(code); if (c) nm.style.color = c;
+    const nm = el('span', 'wn', name); // v47: cinza como no Discord (antes vinha na cor do cargo)
     w.append(avatar(name, undefined, code), nm);
+    // v47: mutado aparece como ícone de microfone cortado no fim da linha (vermelho = silenciado no servidor), igual Discord
+    if (g.smute || (self ? micMuted : m?.muted)) {
+      const wi = el('span', 'wic'); wi.appendChild(ico('micOff', g.smute ? 'srv' : ''));
+      wi.title = g.smute ? 'Silenciado no servidor' : 'Mutado';
+      w.appendChild(wi);
+    }
     if (isLive) {
       // selo AO VIVO (igual Discord): clicando, entra na call e assiste
       const pill = el('span', 'livepill', 'AO VIVO');
@@ -2389,9 +2660,7 @@ function chanRow(c, r) {
   return frag;
 }
 function cfgBtn(c) {
-  const b = el('button', 'icon cfg', '⚙️'); b.title = 'Opções do canal';
-  b.onclick = e => { e.stopPropagation(); chanMenu(c, e); };
-  return b;
+  return icoBtn('icon cfg', 'gear', 'Editar canal', e => { e.stopPropagation(); chanMenu(c, e); }); // v47: ícone no lugar do ⚙️
 }
 function tickTimers() {
   const now = Date.now();
@@ -2440,11 +2709,14 @@ function popMenu(e, items) {
       }
       const d = el('div', it.danger ? 'danger' : '');
       if (it.dot) { const s = el('span', 'rdot'); s.style.background = it.dot; d.appendChild(s); }
-      const lab = el('span', 'ml', it.label);
+      // v47: o emoji do começo do texto vira um ícone cinza no fim da linha (o Discord põe o ícone à direita); o texto e a ação não mudam
+      const em = typeof it.label === 'string' && it.label.match(/^(\p{Extended_Pictographic}(?:\uFE0F|\u200D\p{Extended_Pictographic}|\p{Emoji_Modifier})*)\s+(.+)$/su);
+      const lab = el('span', 'ml', em ? em[2] : it.label);
       if (it.hint) { lab.appendChild(el('small', '', it.hint)); }
       d.appendChild(lab);
       if (it.check !== undefined) d.appendChild(el('span', 'mchk' + (it.check ? ' on' : ''), it.check ? '✓' : ''));
       if (it.sub) d.appendChild(el('span', 'marr', '›'));
+      else if (em && it.check === undefined) d.appendChild(el('span', 'mic', em[1]));
       d.onclick = ev => {
         ev.stopPropagation();
         if (it.sub) return draw(it.sub, gen);
@@ -3453,6 +3725,8 @@ function reactsEl(m) {
     b.onclick = () => toggleReact(m, em);
     box.appendChild(b);
   }
+  // v47: no fim das reações, o botão de reagir (igual Discord); abre a mesma grade de emojis da barrinha da mensagem
+  box.appendChild(icoBtn('react addr', 'smile', 'Adicionar reação', e => popMenu(e, [{ emojiGrid: EMOJIS, fn: em => toggleReact(m, em) }])));
   return box;
 }
 function deleteMsg(m) {
@@ -3828,9 +4102,15 @@ function renderDms() {
   $('srvSide').hidden = home; $('dmSide').hidden = !home;
   $('railHome').classList.toggle('cur', home); $('railSrv').classList.toggle('cur', !home);
   const srvName = channels.server?.name || 'Servidor';
-  $('railSrv').textContent = srvName.split(/\s+/).filter(Boolean).slice(0, 2).map(w => w[0].toUpperCase()).join('');
+  const ini = srvName.split(/\s+/).filter(Boolean).slice(0, 2).map(w => w[0].toUpperCase()).join('');
+  $('railSrv').textContent = ini;
+  $('srvIco').textContent = ini; // v47: iniciais também no ícone pequeno do cabeçalho do servidor
   $('railSrv').title = srvName;
   $('railSrv').classList.toggle('unread', sortedChannels('text').some(c => isUnread(c.id)));
+  // v47: alto-falante no ícone do servidor quando tem gente em call nele (verde quando você está lá), igual Discord
+  const inSrv = !!(room && channels[room.id]);
+  $('railSrv').classList.toggle('voice', inSrv || allRooms().some(r => channels[r.id] && r.members.size));
+  $('railSrv').classList.toggle('me', inSrv);
   // lista de conversas
   const box = $('dmList'); box.innerHTML = '';
   const q = $('dmFind').value.trim().toLowerCase();
@@ -3866,15 +4146,91 @@ function renderDms() {
   $('homeBadge').hidden = !(total + requests.size); $('homeBadge').textContent = total + requests.size > 99 ? '99+' : total + requests.size;
   // direita: perfil da pessoa na DM, ou a lista de amigos
   const dm = view.type === 'text' && isDm(view.id), fv = view.type === 'friends';
+  // v47: com a janela estreita (menos de 1200 px) a lista de membros se esconde sozinha e volta pelo botão do cabeçalho
+  const showM = !settings.hideMembers && (!narrowWin.matches || $('app').classList.contains('showM'));
   $('dmProfile').hidden = !(dm && dmProfShown);
   $('activeNow').hidden = !fv;
-  $('friendsPanel').hidden = fv || (dm && dmProfShown) || (!dm && !!settings.hideMembers); // v38: botão de membros no topo
+  $('friendsPanel').hidden = fv || (dm && dmProfShown) || (!dm && !showM); // v38: botão de membros no topo
   $('btnMembers').hidden = dm || fv;
-  $('btnMembers').classList.toggle('shown', !settings.hideMembers);
-  $('btnMembers').title = settings.hideMembers ? 'Mostrar lista de membros' : 'Esconder lista de membros';
+  $('btnMembers').classList.toggle('shown', showM);
+  $('btnMembers').title = showM ? 'Esconder lista de membros' : 'Mostrar lista de membros';
+  // v47: marca no #app qual coluna da direita está aberta: o CSS passa o cabeçalho por cima dela, igual Discord
+  const side = !$('friendsPanel').hidden ? 'membros' : !$('dmProfile').hidden ? 'perfil' : !$('activeNow').hidden ? 'ativo' : '';
+  if (side) $('app').dataset.side = side; else delete $('app').dataset.side;
   if (dm && dmProfShown) renderDmProfile(dmPeer(view.id));
   if (fv) renderActiveNow();
+  renderTopbar(); // v47
 }
+// v47: a "aba" da barra do topo mostra onde você está (servidor e canal, a conversa, Amigos ou a call)
+function renderTopbar() {
+  const ic = $('tbIcon'); ic.innerHTML = '';
+  const srv = () => el('span', 'tbSrv', $('srvIco').textContent);
+  let name = '';
+  if (view.type === 'text' && isDm(view.id)) { const o = dmPeer(view.id); name = nameOfCode(o); ic.appendChild(avatar(name, undefined, o)); }
+  else if (view.type === 'text') { ic.append(srv(), ico('hash')); name = channels[view.id]?.name || ''; }
+  else if (view.type === 'friends') { ic.appendChild(ico('friends')); name = 'Amigos'; }
+  else { if (room && channels[room.id]) ic.appendChild(srv()); ic.appendChild(ico('spk')); name = room?.name || 'Call'; }
+  $('tbName').textContent = name;
+  $('tbInboxDot').hidden = !(requests.size || inboxHasNew());
+}
+// v47: caixa de entrada (igual Discord): pedidos de amizade e as últimas menções a você nos canais do servidor.
+// O pontinho vermelho aparece quando chega pedido ou menção depois da última vez que você abriu.
+let inboxSeen = load('inboxSeen', 0);
+function inboxHasNew() {
+  for (const id in msgs) {
+    if (isDm(id)) continue;
+    const l = msgs[id] || [];
+    for (let i = l.length - 1; i >= 0 && l[i].ts > inboxSeen; i--) if (l[i].from !== profile.code && mentionsMeIn(l[i].text)) return true;
+  }
+  return false;
+}
+function openInbox(e) {
+  e.stopPropagation();
+  const box = $('msgList'); box.innerHTML = '';
+  box.appendChild(el('h4', '', 'Caixa de entrada'));
+  if (requests.size) {
+    box.appendChild(el('div', 'ibSec', 'Pedidos de amizade'));
+    for (const [code, r] of requests) {
+      const it = el('div', 'it ibRow'), info = el('div', 'info');
+      info.append(el('b', '', r.name || code), el('div', 'mt', (r.user ? '@' + r.user + ' · ' : '') + 'quer ser seu amigo'));
+      it.append(avatar(r.name || code), info);
+      it.onclick = () => { box.hidden = true; fhTab = 'req'; showView({ type: 'friends' }); };
+      box.appendChild(it);
+    }
+  }
+  const list = [];
+  for (const id in msgs) if (!isDm(id) && channels[id]) for (const m of msgs[id]) if (m.from !== profile.code && !isBanned(m.from) && !hiddenUser(m.from) && mentionsMeIn(m.text)) list.push(m);
+  list.sort((a, b) => b.ts - a.ts);
+  box.appendChild(el('div', 'ibSec', 'Menções'));
+  for (const m of list.slice(0, 30)) {
+    const it = el('div', 'it');
+    const head = el('div', 'mt'); head.append(el('b', '', nameOfCode(m.from)), ` · ${fmtTime(m.ts)} · #${channels[m.ch]?.name || ''}`);
+    it.append(head, el('div', 'tx', textOf(m)));
+    it.onclick = () => jumpToMsg(m.ch, m.id);
+    box.appendChild(it);
+  }
+  if (!list.length) box.appendChild(el('div', 'hint', 'Ninguém te mencionou ainda. Quando alguém escrever @' + profile.user + ' num canal, aparece aqui.'));
+  inboxSeen = Date.now(); save('inboxSeen', inboxSeen); $('tbInboxDot').hidden = !requests.size;
+  const r = e.currentTarget.getBoundingClientRect();
+  box.hidden = false;
+  box.style.top = r.bottom + 6 + 'px';
+  box.style.left = Math.max(8, Math.min(r.right - box.offsetWidth, innerWidth - box.offsetWidth - 8)) + 'px';
+}
+$('tbInbox').onclick = openInbox;
+// v47: a lupa do topo leva pra busca da tela aberta (mensagens da conversa, ou a busca de Amigos)
+$('tbSearch').onclick = () => {
+  if (view.type === 'friends' && !$('fhSearchBox').hidden) return $('fhFind').focus();
+  if (view.type !== 'text') openText(lastText);
+  $('msgFind').focus();
+};
+$('srvInvite').onclick = e => { e.stopPropagation(); openInvite(); }; // v47: botão de convidar no cabeçalho do servidor
+// v47: o botão de emoji da caixa de digitar abre a mesma grade de emojis das reações e põe o emoji onde está o cursor
+$('btnEmoji').onclick = e => popMenu(e, [{ emojiGrid: EMOJIS, fn: em => {
+  const t = $('msgInput'), a = t.selectionStart ?? t.value.length, b = t.selectionEnd ?? a;
+  if ((t.value.length - (b - a) + em.length) > t.maxLength) return;
+  t.value = t.value.slice(0, a) + em + t.value.slice(b); t.selectionStart = t.selectionEnd = a + em.length;
+  autoGrow(); t.focus();
+} }]);
 // "Ativo agora": quem está em call agora, em cartões (igual Discord)
 function renderActiveNow() {
   const box = $('anList'); box.innerHTML = '';
@@ -3930,13 +4286,14 @@ function renderFriendsHome() {
     d.oncontextmenu = e => memberMenu(code, e);
     box.appendChild(d);
   };
-  const btn = (txt, title, fn) => { const b = el('button', 'icon', txt); b.title = title; b.onclick = fn; return b; };
+  // v47: botões redondos com ícone no lugar dos emojis (igual Discord)
+  const btn = (k, title, fn, cls = '') => icoBtn('icon ' + cls, k, title, fn);
   let list = [];
   if (fhTab === 'req') {
     for (const [code, r] of requests) row(code, r.name || code, 'Pedido de amizade recebido · ' + (r.user ? '@' + r.user : code),
-      [btn('✅', 'Aceitar', () => { addFriend(code, r.name, r.user); renderFriendsHome(); }),
-       btn('✖', 'Recusar', () => { requests.delete(code); try { r.conn.close(); } catch {} renderFriends(); renderFriendsHome(); })]);
-    for (const f of friends) if (online.get(f.code) && !online.get(f.code).theyAdded) row(f.code, f.name, 'Pedido enviado', [btn('✖', 'Cancelar', () => removeFriend(f.code))]);
+      [btn('ok', 'Aceitar', () => { addFriend(code, r.name, r.user); renderFriendsHome(); }, 'okb'),
+       btn('close', 'Recusar', () => { requests.delete(code); try { r.conn.close(); } catch {} renderFriends(); renderFriendsHome(); }, 'nob')]);
+    for (const f of friends) if (online.get(f.code) && !online.get(f.code).theyAdded) row(f.code, f.name, 'Pedido enviado', [btn('close', 'Cancelar', () => removeFriend(f.code), 'nob')]);
     $('fhTitle').textContent = `Pendente — ${box.children.length}`;
   } else if (fhTab !== 'add') {
     list = friends.filter(f => !isBanned(f.code) && (fhTab === 'all' || online.get(f.code)?.theyAdded)
@@ -3944,9 +4301,9 @@ function renderFriendsHome() {
     for (const f of list) {
       const o = online.get(f.code), r = roomOfCode(f.code);
       const st = !o?.theyAdded ? 'Offline' : r ? '🔊 Em call: ' + r.name : gameOf(f.code) ? '🎮 Jogando ' + gameOf(f.code).name : 'Disponível';
-      const btns = [btn('💬', 'Mensagem', () => openDm(f.code))];
-      if (o?.theyAdded) btns.push(btn('📞', 'Iniciar chamada', () => callFriend(f.code)));
-      btns.push(btn('⋮', 'Mais', e => memberMenu(f.code, e)));
+      const btns = [btn('chat', 'Mensagem', () => openDm(f.code))];
+      if (o?.theyAdded) btns.push(btn('call', 'Iniciar chamada', () => callFriend(f.code)));
+      btns.push(btn('moreV', 'Mais', e => memberMenu(f.code, e)));
       row(f.code, f.name, st, btns);
     }
     $('fhTitle').textContent = `${fhTab === 'all' ? 'Todos os amigos' : 'Online'} — ${list.length}`;
@@ -3982,7 +4339,16 @@ $('msgFind').addEventListener('keydown', e => {
   const found = (msgs[view.id] || []).filter(m => fold(textOf(m) + ' ' + (m.file?.name || '') + ' ' + nameOfCode(m.from)).includes(q)).reverse().slice(0, 50);
   openMsgList({ stopPropagation() {}, currentTarget: $('msgFind') }, `🔎 ${found.length} resultado${found.length === 1 ? '' : 's'} pra "${$('msgFind').value.trim()}"`, found);
 });
-$('btnMembers').onclick = () => { settings.hideMembers = !settings.hideMembers; save('settings', settings); renderDms(); };
+// v47: com a janela estreita, o botão mostra/esconde a lista só agora (sem mudar a configuração); larga, igual antes
+$('btnMembers').onclick = () => {
+  if (narrowWin.matches) {
+    const app = $('app'), open = !settings.hideMembers && app.classList.contains('showM');
+    app.classList.toggle('showM', !open);
+    if (!open && settings.hideMembers) { settings.hideMembers = false; save('settings', settings); }
+  } else { settings.hideMembers = !settings.hideMembers; save('settings', settings); }
+  renderDms();
+};
+narrowWin.addEventListener('change', () => { $('app').classList.remove('showM'); renderDms(); });
 $('dmProfBtn').onclick = () => { dmProfShown = !dmProfShown; save('dmProfShown', dmProfShown); renderDms(); };
 $('voiceBox').onclick = e => { if (!e.target.closest('button')) showView({ type: 'call' }); };
 
@@ -4014,14 +4380,14 @@ function renderMsgs(forceBottom) {
   const dm = isDm(view.id), other = dm ? dmPeer(view.id) : '', otherName = dm ? nameOfCode(other) : '';
   const icon = $('chatIcon'); icon.innerHTML = '';
   if (dm) icon.appendChild(avatar(otherName, isOn(other) ? 'on' : '', other));
-  else icon.appendChild(el('span', '', '#')).style.cssText = 'color:var(--muted);font-size:22px';
+  else icon.appendChild(ico('hash')); // v47: o "#" virou ícone (igual ao da lista de canais)
   $('chatTitle').textContent = dm ? otherName : ch?.name || '';
   const hg = $('chatGame'), g = dm && gameOf(other);
   hg.hidden = !g; hg.textContent = g ? '🎮 ' + g.name : '';
   $('dmCall').hidden = !dm || !online.get(other)?.theyAdded;
   $('dmVideo').hidden = $('dmCall').hidden;
   $('dmProfBtn').hidden = !dm;
-  $('dmProfBtn').style.color = dm && dmProfShown ? 'var(--text)' : '';
+  $('dmProfBtn').classList.toggle('shown', !!(dm && dmProfShown)); // v47: branco quando aberto (CSS)
   $('msgInput').placeholder = dm ? `Conversar em @${otherName}` : `Conversar em #${ch?.name || ''}`;
   $('msgFind').placeholder = dm ? 'Buscar' : `Buscar ${channels.server?.name || ''}`.trim();
   const box = $('msgs');
@@ -4041,9 +4407,10 @@ function renderMsgs(forceBottom) {
       const p = el('p'); p.append('Este é o começo do seu histórico de mensagens diretas com ', el('b', '', otherName), '. Só vocês dois veem estas mensagens.');
       start.append(big, el('h2', '', otherName), el('p', '', handleOf(other)), p,
         el('p', '', 'Se ele estiver offline, a mensagem fica guardada e chega quando vocês dois estiverem com o app aberto.'));
-    } else start.append(el('div', 'big', '#'), el('h2', '', `Bem-vindo(a) ao #${ch?.name || ''}!`),
+    } else start.append(el('div', 'big'), el('h2', '', `Bem-vindo(a) ao #${ch?.name || ''}!`), // v47: o "#" grande virou ícone
       el('p', '', 'Este é o começo do canal. Mensagens, fotos, vídeos e áudios ficam salvos e chegam pros amigos assim que eles ficarem online.'),
       el('p', '', `Seus amigos te adicionam por @${profile.user} (ou pelo código ${profile.code}).`));
+    if (!dm) start.firstChild.appendChild(ico('hash')); // v47
     box.appendChild(start);
     from = 0;
   }
@@ -4096,14 +4463,15 @@ function msgEl(m, prev) {
     else q.append('↱ ', el('span', '', 'A mensagem original foi apagada'));
     body.appendChild(q);
   }
-  if (grouped && !m.reply) row.appendChild(el('div', 'sp'));
+  // v47: nas mensagens seguidas, o horário curto aparece à esquerda ao passar o mouse (igual Discord)
+  if (grouped && !m.reply) row.appendChild(el('div', 'sp', new Date(m.ts).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })));
   else {
     const av = avatar(m.name, undefined, m.from);
     av.onclick = () => openProfile(m.from); av.oncontextmenu = e => memberMenu(m.from, e);
     row.appendChild(av);
     const head = el('div');
     const n = el('span', 'mn', nameOfCode(m.from) === m.from ? m.name : nameOfCode(m.from));
-    n.style.color = topColor(m.from) || nameColor(m.name);
+    n.style.color = topColor(m.from); // v47: sem cargo com cor, o nome fica branco (igual Discord); antes era uma cor sorteada
     n.onclick = () => openProfile(m.from); n.oncontextmenu = e => memberMenu(m.from, e);
     n.title = m.user ? '@' + m.user : handleOf(m.from);
     head.append(n, el('span', 'mt', fmtTime(m.ts)));
@@ -4122,11 +4490,12 @@ function msgEl(m, prev) {
   row.appendChild(body);
   // barrinha que aparece ao passar o mouse: reagir, responder, mais opções
   const tools = el('div', 'mtools');
-  const tb = (t, title, fn) => { const b = el('button', '', t); b.title = title; b.onclick = fn; tools.appendChild(b); };
-  tb('😀', 'Adicionar reação', e => popMenu(e, [{ emojiGrid: EMOJIS, fn: em => toggleReact(m, em) }]));
-  tb('↩️', 'Responder', () => startReply(m));
-  if (m.from === profile.code && txt) tb('✏️', 'Editar', () => startEdit(m));
-  tb('⋯', 'Mais', e => msgMenu(m, e));
+  // v47: ícones no lugar dos emojis 😀 ↩️ ✏️ ⋯
+  const tb = (k, title, fn) => tools.appendChild(icoBtn('', k, title, fn));
+  tb('react', 'Adicionar reação', e => popMenu(e, [{ emojiGrid: EMOJIS, fn: em => toggleReact(m, em) }]));
+  tb('reply', 'Responder', () => startReply(m));
+  if (m.from === profile.code && txt) tb('edit', 'Editar', () => startEdit(m));
+  tb('more', 'Mais', e => msgMenu(m, e));
   row.appendChild(tools);
   row.oncontextmenu = e => { if (!e.target.closest('.av,.mn,a')) msgMenu(m, e); };
   return row;
@@ -6041,7 +6410,8 @@ function pickAudioApp(apps) {
     const wrap = el('div', 'modal'); wrap.id = 'appPick';
     const card = el('div', 'card');
     card.append(el('h2', '', '🔊 De onde vem o som da live?'),
-      el('p', '', 'Escolha o programa do filme ou do jogo, ou "Som do PC inteiro". As vozes (da call e do Discord) nunca vão na live: continuam só na call, sem sair duplicadas.'));
+      // v47: "apps de voz" no lugar do nome do Discord (o launcher já pula o Discord, o TeamSpeak e outros apps de voz)
+      el('p', '', 'Escolha o programa do filme ou do jogo, ou "Som do PC inteiro". As vozes (da call e de outros apps de voz) nunca vão na live: continuam só na call, sem sair duplicadas.'));
     const find = document.createElement('input'); find.placeholder = 'Buscar programa...';
     const list = el('div', 'apList');
     const done = v => { wrap.remove(); resolve(v); };
@@ -6061,7 +6431,7 @@ function pickAudioApp(apps) {
     find.oninput = paint;
     const btns = el('div', 'apBtns');
     const none = el('button', '', '🔇 Sem som'); none.onclick = () => done(null);
-    const sys = el('button', '', '🔊 Som do PC inteiro'); sys.title = 'Tudo que toca no seu PC (filme, jogo, música), menos o Discord e as vozes da call — elas continuam só na call';
+    const sys = el('button', '', '🔊 Som do PC inteiro'); sys.title = 'Tudo que toca no seu PC (filme, jogo, música), menos apps de voz e as vozes da call — elas continuam só na call';
     sys.onclick = () => { save('lastAudioApp', ''); done({ pid: 0, name: 'PC inteiro' }); };
     const cancel = el('button', '', 'Cancelar'); cancel.onclick = () => done(undefined);
     btns.append(none, sys, cancel);
@@ -6108,7 +6478,7 @@ async function beginShare(audioSrc) {
   if (audioSrc && typeof audioSrc.pid === 'number') {
     try {
       screen.addTrack(await appAudioTrack(audioSrc.pid, audioSrc.name));
-      toast(audioSrc.pid ? `🔊 Som da live: só do ${audioSrc.name} (as vozes ficam só na call)` : '🔊 Som da live: PC inteiro, sem o Discord e sem as vozes da call');
+      toast(audioSrc.pid ? `🔊 Som da live: só do ${audioSrc.name} (as vozes ficam só na call)` : '🔊 Som da live: PC inteiro, sem apps de voz e sem as vozes da call');
     }
     catch { toast('Não deu pra pegar o som desse programa. A live vai sem som.'); }
   }
