@@ -239,12 +239,19 @@ static class Program
                 return;
             }
 
+            // launcher 19 (L1): com a janela do Concorde escondida (minimizada ou atrás do jogo), o Edge freava o app:
+            // os relógios da página passavam a rodar 1 vez por segundo (medido: 1/s em vez de 10/s) e o processo podia
+            // perder prioridade. As duas opções novas desligam esse freio. A terceira que a auditoria sugeria
+            // (--disable-backgrounding-occluded-windows) ficou de FORA de propósito: medida em 18/12/2026, não mudou o fps
+            // da live e fez o app continuar se desenhando atrás do jogo (uns 20% de um núcleo a mais, à toa).
             var psi = new ProcessStartInfo(browser,
                 "--app=" + Url + " --user-data-dir=\"" + dataDir + "\" --no-first-run --no-default-browser-check --window-size=1280,800" +
-                " --autoplay-policy=no-user-gesture-required");
+                " --autoplay-policy=no-user-gesture-required" +
+                " --disable-renderer-backgrounding --disable-background-timer-throttling");
             psi.UseShellExecute = false;
             Process.Start(psi);
             var bar = new Thread(HideShareBar); bar.IsBackground = true; bar.Start();
+            var prio = new Thread(LivePriorityLoop); prio.IsBackground = true; prio.Start(); // launcher 19: prioridade durante a live
 
             if (startup) MinimizeWhenReady(dataDir);
 
@@ -659,6 +666,25 @@ static class Program
                     c.Response.Headers["Cache-Control"] = "no-store";
                     c.Response.OutputStream.Write(body, 0, body.Length);
                 }
+                else if (path == "/api/live" && c.Request.Headers["X-TelaCall"] == "1")
+                {
+                    // launcher 19: o app avisa "estou transmitindo a tela" (repete a cada 10 s) ou "parei".
+                    // Se o app travar e parar de avisar, em 30 s a prioridade volta ao normal sozinha.
+                    if (c.Request.HttpMethod == "POST")
+                        Interlocked.Exchange(ref liveUntilTicks, c.Request.QueryString["on"] == "1" ? DateTime.UtcNow.AddSeconds(30).Ticks : 0);
+                    int n; lock (boosted) n = boosted.Count;
+                    byte[] body = Encoding.UTF8.GetBytes("{\"live\":" + (LiveOn() ? "true" : "false") + ",\"boosted\":" + n + "}");
+                    c.Response.ContentType = "application/json";
+                    c.Response.Headers["Cache-Control"] = "no-store";
+                    c.Response.OutputStream.Write(body, 0, body.Length);
+                }
+                else if (path == "/api/flash" && c.Request.Headers["X-TelaCall"] == "1" && c.Request.HttpMethod == "POST")
+                {
+                    // launcher 20 (D2): chegou mensagem direta, menção ou chamada com o Concorde atrás de outra janela:
+                    // o botão dele na barra de tarefas pisca, igual o Discord. A página sozinha não consegue fazer isso.
+                    ThreadPool.QueueUserWorkItem(_ => FlashApp());
+                    c.Response.StatusCode = 204;
+                }
                 else if (path == "/api/autostart" && c.Request.Headers["X-TelaCall"] == "1")
                 {
                     // o cabeçalho próprio impede outros sites de mexerem nisso
@@ -890,6 +916,116 @@ static class Program
         };
         foreach (var c in candidates) if (File.Exists(c)) return c;
         return null;
+    }
+
+    // ---------- launcher 19 (L1): live lisa com o jogo em primeiro plano ----------
+    // Enquanto você transmite a tela, o app avisa em /api/live. Aqui a prioridade dos processos do Edge do Concorde
+    // sobe pra "Acima do normal": com o processador no talo (jogo pesado), o Windows atende a live antes do resto.
+    // Medido em 18/12/2026 com todos os núcleos ocupados: a live saiu de ~26 fps pra ~56 fps. Parou a live: volta ao normal.
+    static long liveUntilTicks; // até quando a live vale (relógio UTC em ticks); 0 = sem live
+    static readonly System.Collections.Generic.HashSet<int> boosted = new System.Collections.Generic.HashSet<int>(); // processos que ESTE launcher subiu
+    static bool LiveOn() { return DateTime.UtcNow.Ticks < Interlocked.Read(ref liveUntilTicks); }
+    static void LivePriorityLoop()
+    {
+        DateTime lastScan = DateTime.MinValue;
+        while (true)
+        {
+            Thread.Sleep(1000);
+            try
+            {
+                if (LiveOn())
+                {
+                    // na hora que a live começa e depois de 10 em 10 s: o Edge pode abrir processos novos no meio da live
+                    if ((DateTime.UtcNow - lastScan).TotalSeconds < 10) continue;
+                    lastScan = DateTime.UtcNow;
+                    foreach (int pid in BrowserPids(DataDir))
+                    {
+                        try
+                        {
+                            using (var p = Process.GetProcessById(pid))
+                            {
+                                // só mexe em quem está no "Normal": o processo de vídeo do Edge já nasce "Acima do normal" e fica como está
+                                if (p.PriorityClass != ProcessPriorityClass.Normal) continue;
+                                p.PriorityClass = ProcessPriorityClass.AboveNormal;
+                                lock (boosted) boosted.Add(pid);
+                            }
+                        }
+                        catch { } // o processo fechou no meio
+                    }
+                }
+                else
+                {
+                    lastScan = DateTime.MinValue;
+                    int[] pids;
+                    lock (boosted) { pids = new int[boosted.Count]; boosted.CopyTo(pids); boosted.Clear(); }
+                    if (pids.Length == 0) continue;
+                    // devolve só o que este launcher subiu, e só se o processo ainda for do Concorde (o Windows reaproveita números)
+                    var mine = new System.Collections.Generic.HashSet<int>(BrowserPids(DataDir));
+                    foreach (int pid in pids)
+                    {
+                        if (!mine.Contains(pid)) continue;
+                        try { using (var p = Process.GetProcessById(pid)) if (p.PriorityClass == ProcessPriorityClass.AboveNormal) p.PriorityClass = ProcessPriorityClass.Normal; }
+                        catch { }
+                    }
+                }
+            }
+            catch (Exception e) { LogOnce("prioridade da live: " + e.Message); }
+        }
+    }
+    // ---------- launcher 20 (D2): piscar na barra de tarefas ----------
+    // Pisca 3 vezes o botão da janela do Concorde e o Windows deixa ele aceso (laranja) até você abrir a janela.
+    // Só a janela principal do Edge do Concorde (sem dono, com título); a barrinha "está compartilhando" fica de fora.
+    [StructLayout(LayoutKind.Sequential)] struct FLASHWINFO { public uint cbSize; public IntPtr hwnd; public uint dwFlags; public uint uCount; public uint dwTimeout; }
+    [DllImport("user32.dll")] static extern bool FlashWindowEx(ref FLASHWINFO fi);
+    [DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();
+    static long lastFlashTicks;
+    static void FlashApp()
+    {
+        try
+        {
+            long now = DateTime.UtcNow.Ticks;
+            if (now - Interlocked.Read(ref lastFlashTicks) < TimeSpan.FromSeconds(2).Ticks) return; // no máximo 1 vez a cada 2 s
+            Interlocked.Exchange(ref lastFlashTicks, now);
+            var pids = new System.Collections.Generic.HashSet<int>(BrowserPids(DataDir));
+            if (pids.Count == 0) return;
+            IntPtr front = GetForegroundWindow();
+            var cls = new StringBuilder(64); var title = new StringBuilder(300); int n = 0;
+            EnumWindows((h, l) =>
+            {
+                if (!IsWindowVisible(h) || GetWindow(h, 4) != IntPtr.Zero) return true; // 4 = tem dono (popup)
+                uint pid; GetWindowThreadProcessId(h, out pid);
+                if (!pids.Contains((int)pid)) return true;
+                cls.Clear(); GetClassName(h, cls, 64);
+                if (cls.ToString() != "Chrome_WidgetWin_1") return true;
+                title.Clear(); GetWindowText(h, title, 300);
+                string t = title.ToString();
+                if (t.Length == 0 || t.IndexOf("compartilh", StringComparison.OrdinalIgnoreCase) >= 0 || t.IndexOf("sharing", StringComparison.OrdinalIgnoreCase) >= 0) return true;
+                if (h == front) return true; // já está na frente: não precisa piscar
+                var fi = new FLASHWINFO { hwnd = h, dwFlags = 2 /* FLASHW_TRAY: só o botão da barra */, uCount = 3, dwTimeout = 0 };
+                fi.cbSize = (uint)Marshal.SizeOf(fi);
+                FlashWindowEx(ref fi); n++;
+                return true;
+            }, IntPtr.Zero);
+            LogOnce("piscar: " + n + " janela(s)"); // anota só quando muda (0 = não achou a janela)
+        }
+        catch (Exception e) { LogOnce("piscar: " + e.Message); }
+    }
+
+    // números (PIDs) dos processos do navegador do app: todos levam a pasta de dados do Concorde na linha de comando
+    static System.Collections.Generic.List<int> BrowserPids(string dataDir)
+    {
+        var list = new System.Collections.Generic.List<int>();
+        try
+        {
+            using (var q = new ManagementObjectSearcher("SELECT ProcessId, CommandLine FROM Win32_Process WHERE Name='msedge.exe' OR Name='chrome.exe'"))
+            foreach (ManagementObject p in q.Get())
+            {
+                var cmd = p["CommandLine"] as string;
+                if (cmd != null && cmd.IndexOf(dataDir, StringComparison.OrdinalIgnoreCase) >= 0) list.Add((int)(uint)p["ProcessId"]);
+            }
+        }
+        catch { }
+        return list;
     }
 
     static bool BrowserRunning(string dataDir)
