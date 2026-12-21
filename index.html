@@ -1320,7 +1320,7 @@
           <option value="fps">FPS liso: segura o fps (a resolução varia, pode ficar borrada)</option></select></div>
         <div class="tip">O FPS estável vale pra 60fps (jogo): quando o fps cai, a resolução desce um degrau (no máximo até 720p em Full HD, ou 960p em Quad HD) e volta sozinha quando melhora. Em 30fps (filme, texto) a resolução fica fixa.</div>
         <div class="tog"><div><b>Ajustar a qualidade pelo número de pessoas</b><div class="tip">Em 60fps: Quad HD só com 1 pessoa assistindo, Full HD até 3 e 720p de 4 em diante. Cada pessoa a mais pesa no seu PC e no seu upload. Volta sozinha quando sai gente.</div></div><input type="checkbox" class="tsw" id="sLiveAuto"></div>
-        <div class="tog"><div><b>Captura do Concorde (60 fps de verdade)</b><div class="tip">O programa do Concorde captura a tela ou a janela sozinho, sem a captura do navegador, que num monitor de 144 Hz fica presa em 48 fps. Vale pra até Full HD (1080p) e precisa do programa atualizado e do Windows 11 (24H2 ou mais novo). Em Quad HD, no site ou com esta opção desligada, usa a captura do navegador.</div></div><input type="checkbox" class="tsw" id="sNatCap"></div>
+        <div class="tog"><div><b>Captura do Concorde (60 fps de verdade)</b><div class="tip">O programa do Concorde captura a tela ou a janela sozinho, sem a captura do navegador, que num monitor de 144 Hz fica presa em 48 fps. Vale até Quad HD (1440p) e precisa do programa atualizado e do Windows 11 (24H2 ou mais novo). Em 4K, no site ou com esta opção desligada, usa a captura do navegador.</div></div><input type="checkbox" class="tsw" id="sNatCap"></div>
         <div class="tog"><div><b>Mostrar prévias da transmissão</b><div class="tip">Permite que os outros vejam uma prévia (fotinho atualizada) da sua transmissão antes de entrarem nela.</div></div><input type="checkbox" class="tsw" id="sLivePrev"></div>
         <div class="tog"><div><b>Prévia também pra amigos fora da call</b><div class="tip">Manda a fotinho da sua tela (a cada 10 s) pra todos os amigos online, mesmo quem não está na call. Desligado = só quem está na mesma call vê.</div></div><input type="checkbox" class="tsw" id="sPrevOut"></div>
         <div class="tog"><div><b>Mostrar configurações avançadas da transmissão</b><div class="tip">Atenuação da transmissão, intensidade da atenuação e mais</div></div><button class="ib advBtn" id="sAdvBtn">⌄</button></div>
@@ -1366,7 +1366,7 @@
 
 <script>
 // aumente a cada atualização: os .exe dos amigos baixam sozinhos quando o número sobe
-const APP_VERSION = 49; // v47: visual igual ao Discord novo (só a aparência; o protocolo entre os PCs não mudou)
+const APP_VERSION = 50; // v47: visual igual ao Discord novo (só a aparência; o protocolo entre os PCs não mudou)
 const $ = id => document.getElementById(id);
 const PREFIX = 'telacall-v1-';
 const ICE = { iceServers: [
@@ -5948,7 +5948,7 @@ function myLiveDiag(ticks) {
   const tipo = { monitor: 'tela inteira', window: 'janela', browser: 'aba' }[st.displaySurface] || st.displaySurface || '?';
   const prio = launcherV >= 19 ? (beatOkAt && Date.now() - beatOkAt < 25000 ? 'ligada' : 'NÃO confirmada') : launcherV ? 'launcher antigo (sem prioridade)' : 'aberto no navegador (sem prioridade)';
   return `Minha live: ${qName($('quality').value)} (valendo ${effKey()}) · modo ${livePrio()} · ${screenKind === 'cam' ? 'câmera' : tipo}` +
-    ` · capturado pelo ${tr?._nat ? 'Concorde (programa 21)' : 'navegador'}` + // v49
+    ` · capturado pelo ${tr?._nat ? `Concorde (programa ${launcherV})` : 'navegador'}` + // v49
     ` · captura ${st.width || '?'}x${st.height || '?'} pedida a ${Math.round(st.frameRate || 0)}, entregando ${Math.round(trackFps(tr))}fps` +
     ` · prioridade do launcher: ${prio} · página escondida: ${document.hidden ? 'sim' : 'não'} · relógio da página ${ticks}/20`;
 }
@@ -6492,7 +6492,8 @@ async function startShare() {
   const choice = await pickAudioApp(apps);
   if (choice === undefined) return toast('Compartilhamento cancelado.');
   // v49: até Full HD, com o programa 21 e o Windows novo, a tela/janela é escolhida aqui e capturada pelo Concorde (60 fps)
-  if (curQ().h <= 1080) {
+  // v50: até Quad HD
+  if (curQ().h <= 1440) { // v50: Quad HD também (fila no programa 22 + recebimento em worker); 4K continua pelo navegador
     const srcs = await natSources();
     if (srcs) {
       const v = await pickVideoSource(srcs);
@@ -6561,38 +6562,99 @@ function pickVideoSource(srcs) {
     paint(); find.focus();
   });
 }
+// v50: o recebimento dos quadros roda numa linha separada (worker): a página do app tem outras tarefas e, no meio delas,
+// os quadros chegavam em rajadas (Quad HD: 5,5 MB cada). O worker monta o VideoFrame e só passa a "alça" dele pra página.
+const NAT_WORKER = `let ws = null, per = 1e6 / 60, last = -1;
+// hora do quadro: a da captura (vem do programa), não a da chegada, e encaixada numa grade de 1/fps. O WebRTC descarta
+// quadro que parece adiantado; a tela entrega quadros nos tiques do monitor (144 Hz: 13,9 e 20,8 ms) e sem a grade ele
+// jogava fora ~3 por segundo
+const stamp = ms => { let t = Math.round(ms * 1000 / per) * per; if (t <= last) t = last + per; last = t; return Math.round(t); };
+const setFps = f => { if (f > 0) per = 1e6 / f; };
+onmessage = e => {
+  const m = e.data;
+  if (m.open) {
+    setFps(+new URL(m.open).searchParams.get('fps'));
+    ws = new WebSocket(m.open); ws.binaryType = 'arraybuffer';
+    ws.onopen = () => postMessage({ t: 'open' });
+    ws.onerror = () => postMessage({ t: 'err' });
+    ws.onclose = () => { postMessage({ t: 'close' }); close(); };
+    ws.onmessage = ev => {
+      if (typeof ev.data === 'string') return postMessage({ t: 'txt', d: ev.data });
+      const b = ev.data, dv = new DataView(b), w = dv.getUint32(0, true), h = dv.getUint32(4, true);
+      try {
+        const f = new VideoFrame(b, { format: 'NV12', codedWidth: w, codedHeight: h, timestamp: stamp(dv.getFloat64(24, true)),
+          layout: [{ offset: 32, stride: w }, { offset: 32 + w * h, stride: w }], transfer: [b],
+          colorSpace: { primaries: 'bt709', transfer: 'bt709', matrix: 'bt709', fullRange: false } });
+        postMessage({ t: 'f', f }, [f]);
+      } catch (err) { postMessage({ t: 'bad', d: String(err) }); }
+    };
+  } else if (m.send && ws && ws.readyState === 1) { try { setFps(JSON.parse(m.send).fps); } catch {} ws.send(m.send); }
+  else if (m.close && ws) ws.close();
+};`;
 // abre a captura no programa e devolve uma MediaStream com a trilha de vídeo que recebe os quadros (ou dá erro)
 function nativeStream(src, q) {
   return new Promise((resolve, reject) => {
-    const ws = new WebSocket(`ws://${location.host}/api/capture?src=${encodeURIComponent(src.id)}&w=${q.w}&h=${q.h}&fps=${q.fps}`);
-    ws.binaryType = 'arraybuffer';
+    const wk = new Worker(URL.createObjectURL(new Blob([NAT_WORKER], { type: 'text/javascript' })));
+    let open = 0; // 0 abrindo, 1 aberta, 3 fechada
+    const ws = { // o resto do app fala com a conexão por aqui (fechar, mandar a qualidade nova)
+      get readyState() { return open; },
+      send: d => wk.postMessage({ send: d }),
+      close: () => { if (open === 3) return; wk.postMessage({ close: 1 }); setTimeout(() => wk.terminate(), 1500); },
+    };
     const gen = new MediaStreamTrackGenerator({ kind: 'video' }), wr = gen.writable.getWriter();
-    const nat = { ws, w: 0, h: 0, n: 0, fps: q.fps, kind: src.kind, err: '' };
+    const nat = { ws, w: 0, h: 0, n: 0, skip: 0, fps: q.fps, kind: src.kind, err: '' };
     let ready = false;
     const fail = msg => { if (ready) return; ready = true; clearTimeout(to); try { ws.close(); } catch {} gen.stop(); reject(new Error(msg)); };
     const to = setTimeout(() => fail('o programa não respondeu'), 8000);
-    ws.onmessage = e => {
-      if (typeof e.data === 'string') {
-        const i = e.data.indexOf(':'), k = e.data.slice(0, i), v = e.data.slice(i + 1);
+    const fila = []; let base = null, timer = 0;
+    const ended = () => {
+      if (open === 3) return; open = 3; setTimeout(() => wk.terminate(), 500);
+      clearTimeout(timer); timer = 0; while (fila.length) fila.shift().close();
+      if (!ready) return fail('o programa fechou a captura');
+      if (screen && screen.getVideoTracks()[0] === gen) { toast(nat.err ? `🖥️ A live parou: ${nat.err}.` : '🖥️ A captura da tela parou.'); stopShare(); }
+    };
+    // v50: solta os quadros pra live num ritmo certinho (pela hora da captura + uma folga que se ajusta sozinha).
+    // Chegando em rajadas, o WebRTC achava alguns "adiantados" e jogava fora (~3 por segundo em Quad HD).
+    const solta = () => {
+      timer = 0;
+      const now = performance.now();
+      while (fila.length && fila[0].timestamp / 1000 + base <= now + 1) {
+        const f = fila.shift();
+        if (open === 3 || (wr.desiredSize !== null && wr.desiredSize <= 0)) { f.close(); nat.skip++; nat.skipBusy = (nat.skipBusy || 0) + 1; continue; } // a live ainda não pegou o anterior
+        wr.write(f).catch(() => {}); nat.n++;
+      }
+      if (fila.length) timer = setTimeout(solta, Math.max(0, fila[0].timestamp / 1000 + base - performance.now()));
+    };
+    const atr = []; // atraso de chegada (agora − hora da captura) dos últimos ~1,5 s
+    const chega = f => {
+      const now = performance.now(), t = f.timestamp / 1000, d = now - t;
+      if (base !== null && Math.abs(d - base) > 500) { atr.length = 0; base = null; } // parada longa: recomeça
+      atr.push(d); if (atr.length > 90) atr.shift();
+      // folga = o maior atraso recente (no máximo 80 ms acima do menor): quase todo quadro já chegou quando é a vez dele.
+      // Sobe na hora; desce devagar (0,2 ms por quadro) pra não soltar vários de uma vez.
+      let mx = -Infinity, mn = Infinity; for (const x of atr) { if (x > mx) mx = x; if (x < mn) mn = x; }
+      const alvo = Math.min(mx, mn + 80) + 2;
+      base = base === null || alvo > base ? alvo : Math.max(alvo, base - 0.2);
+      nat.folga = Math.round(base - mn); // quanto o quadro mais rápido espera (aparece no diagnóstico)
+      fila.push(f);
+      while (fila.length > 6) { fila.shift().close(); nat.skip++; } // não deixa acumular atraso
+      if (!timer) solta();
+    };
+    wk.onmessage = e => {
+      const m = e.data;
+      if (m.t === 'f') chega(m.f);
+      else if (m.t === 'txt') {
+        const i = m.d.indexOf(':'), k = m.d.slice(0, i), v = m.d.slice(i + 1);
         if (k === 'ok' || k === 'size') {
           try { const j = JSON.parse(v); nat.w = j.w; nat.h = j.h; } catch {}
           if (k === 'ok' && !ready) { ready = true; clearTimeout(to); resolve(new MediaStream([gen])); }
         } else if (k === 'erro') { nat.err = v; fail(v); }
-        return;
-      }
-      if (wr.desiredSize !== null && wr.desiredSize <= 0) return; // a live ainda não pegou o anterior: pula esse
-      const dv = new DataView(e.data), w = dv.getUint32(0, true), h = dv.getUint32(4, true);
-      try {
-        wr.write(new VideoFrame(new Uint8Array(e.data, 32), { format: 'NV12', codedWidth: w, codedHeight: h, timestamp: Math.round(performance.now() * 1000),
-          colorSpace: { primaries: 'bt709', transfer: 'bt709', matrix: 'bt709', fullRange: false } })).catch(() => {});
-        nat.n++;
-      } catch {}
+      } else if (m.t === 'open') open = 1;
+      else if (m.t === 'err') fail('não deu pra falar com o programa');
+      else if (m.t === 'close') ended();
     };
-    ws.onerror = () => fail('não deu pra falar com o programa');
-    ws.onclose = () => {
-      if (!ready) return fail('o programa fechou a captura');
-      if (screen && screen.getVideoTracks()[0] === gen) { toast(nat.err ? `🖥️ A live parou: ${nat.err}.` : '🖥️ A captura da tela parou.'); stopShare(); }
-    };
+    wk.onerror = () => { fail('não deu pra abrir a captura'); ended(); };
+    wk.postMessage({ open: `ws://${location.host}/api/capture?src=${encodeURIComponent(src.id)}&w=${q.w}&h=${q.h}&fps=${q.fps}` });
     // a trilha se comporta como a do navegador pro resto do app: tamanho, fps entregue e troca de qualidade
     gen._nat = nat;
     Object.defineProperty(gen, 'getSettings', { value: () => ({ width: nat.w, height: nat.h, frameRate: nat.fps, displaySurface: nat.kind, deviceId: 'concorde:' + src.id }) });
@@ -6600,7 +6662,7 @@ function nativeStream(src, q) {
     Object.defineProperty(gen, 'applyConstraints', { value: async c => {
       const w = c?.width?.ideal, h = c?.height?.ideal, f = c?.frameRate?.max || c?.frameRate?.ideal;
       if (f) nat.fps = f;
-      if (ws.readyState === 1) ws.send(JSON.stringify({ w, h, fps: f }));
+      ws.send(JSON.stringify({ w, h, fps: f }));
     } });
   });
 }
@@ -6939,7 +7001,8 @@ setInterval(async () => {
       if (!$('liveInfoModal').hidden) paintLiveInfo();
       if (!h) continue;
       const alone = !outs.length && screenKind === 'screen' && ![...members.values()].some(x => x.watching);
-      badge.textContent = `${h >= 1440 ? 'Quad HD ' : h >= 1080 ? 'Full HD ' : ''}${w}×${h}${fps ? ' · ' + Math.round(fps) + 'fps' : ''}${why}${alone ? ' · ninguém assistindo' : ''}`;
+      // v50: janela em Quad HD sai com 1432 de altura (a moldura come uns pixels): conta como Quad HD
+      badge.textContent = `${h >= 1400 ? 'Quad HD ' : h >= 1040 ? 'Full HD ' : ''}${w}×${h}${fps ? ' · ' + Math.round(fps) + 'fps' : ''}${why}${alone ? ' · ninguém assistindo' : ''}`;
       badge.classList.toggle('hd', h >= 1080 && !why);
       badge.title = (why.includes('estável') ? 'FPS estável: a resolução desceu um degrau pra segurar o fps. Volta sozinha quando o PC ou a internet folgarem.'
         : why ? 'A qualidade caiu por causa ' + (why.includes('internet') ? 'da internet (upload). Tente 30fps ou 720p.'
@@ -6978,7 +7041,7 @@ setInterval(async () => {
     // conta pra quem transmite como está chegando aqui (aparece no painel "Como está saindo" dele)
     if (m?.data?.open && m.screenIn) m.data.send({ t: 'lrecv', w, h, fps: Math.round(fps), loss: Math.round(loss * 100), frz: frz > p.frz ? 1 : 0 });
     if (!h) continue;
-    badge.textContent = `${h >= 1440 ? 'Quad HD ' : h >= 1080 ? 'Full HD ' : ''}${w}×${h}${fps ? ' · ' + Math.round(fps) + 'fps' : ''}${why}`;
+    badge.textContent = `${h >= 1400 ? 'Quad HD ' : h >= 1040 ? 'Full HD ' : ''}${w}×${h}${fps ? ' · ' + Math.round(fps) + 'fps' : ''}${why}`;
     badge.classList.toggle('hd', h >= 1080 && !why);
     badge.title = !why ? 'Qualidade que está chegando agora (quem transmite escolhe)'
       : why.includes('internet') ? `A internet (upload) de ${who} não está dando conta da qualidade escolhida, por isso a imagem caiu. ${who} pode escolher uma qualidade menor.`
