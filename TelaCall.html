@@ -1360,7 +1360,7 @@
 
 <script>
 // aumente a cada atualização: os .exe dos amigos baixam sozinhos quando o número sobe
-const APP_VERSION = 47; // v47: visual igual ao Discord novo (só a aparência; o protocolo entre os PCs não mudou)
+const APP_VERSION = 48; // v47: visual igual ao Discord novo (só a aparência; o protocolo entre os PCs não mudou)
 const $ = id => document.getElementById(id);
 const PREFIX = 'telacall-v1-';
 const ICE = { iceServers: [
@@ -5905,19 +5905,43 @@ async function pairInfo(pc) {
 // v46: a fonte do Google carrega sem segurar o app (ver o <link id=fontCss>): quando chegar, passa a valer
 { const fc = document.getElementById('fontCss'); if (fc) { if (fc.sheet) fc.media = 'all'; else fc.addEventListener('load', () => { fc.media = 'all'; }); } }
 // v46: no diagnóstico, qual codificador/decodificador a live está usando (placa ou programa): ajuda a achar por que trava
+// v48: e também o fps de verdade, o motivo de cair e o que quem transmite diz (pra achar a live de 20 fps)
 async function liveCodec(m) {
-  const out = [];
+  const out = [], pl = (ef) => ef === true ? ' (placa)' : ef === false ? ' (programa)' : '';
   for (const [c, lado] of [[m.screenIn, 'assisto'], [m.screenOut, 'mando']]) {
     const pc = c?.peerConnection; if (!pc) continue;
+    let v = null, src = null, avail = 0;
     (await pc.getStats().catch(() => new Map())).forEach(r => {
-      if (r.kind !== 'video') return;
-      const impl = lado === 'assisto' ? (r.type === 'inbound-rtp' && r.decoderImplementation) : (r.type === 'outbound-rtp' && r.encoderImplementation);
-      if (!impl) return;
-      const ef = lado === 'assisto' ? r.powerEfficientDecoder : r.powerEfficientEncoder;
-      out.push(`${lado} ${r.frameWidth || '?'}x${r.frameHeight || '?'} com ${impl}${ef === true ? ' (placa)' : ef === false ? ' (programa)' : ''}`);
+      if (r.kind === 'video' && r.type === (lado === 'assisto' ? 'inbound-rtp' : 'outbound-rtp') && (r.frameHeight || !v)) v = r;
+      if (r.type === 'media-source' && r.kind === 'video') src = r;
+      if (r.type === 'candidate-pair' && r.nominated && r.state === 'succeeded' && r.availableOutgoingBitrate) avail = r.availableOutgoingBitrate;
     });
+    if (!v) continue;
+    const fps = Math.round(v.framesPerSecond || 0), tam = `${v.frameWidth || '?'}x${v.frameHeight || '?'}`;
+    if (lado === 'mando') {
+      const lim = v.qualityLimitationReason && v.qualityLimitationReason !== 'none' ? v.qualityLimitationReason : 'nenhum';
+      out.push(`mando ${tam} a ${fps}fps (captura ${Math.round(src?.framesPerSecond || 0)}) · limite do navegador: ${lim}` +
+        `${v.targetBitrate ? ' · ' + (v.targetBitrate / 1e6).toFixed(1) + ' Mbps' : ''}${avail ? ' (internet aguenta ' + (avail / 1e6).toFixed(1) + ')' : ''}` +
+        `${v.totalEncodeTime && v.framesEncoded ? ' · ' + Math.round(1000 * v.totalEncodeTime / v.framesEncoded) + ' ms/quadro' : ''} · ${v.encoderImplementation || '?'}${pl(v.powerEfficientEncoder)}`);
+    } else {
+      const tot = (v.packetsReceived || 0) + (v.packetsLost || 0), ls = m.lstat;
+      out.push(`assisto ${tam} a ${fps}fps · travadas ${v.freezeCount || 0} (${(v.totalFreezesDuration || 0).toFixed(1)} s)` +
+        `${tot ? ' · perda ' + (100 * (v.packetsLost || 0) / tot).toFixed(1) + '%' : ''}${v.jitter != null ? ' · tremor ' + Math.round(v.jitter * 1000) + ' ms' : ''}` +
+        ` · ${v.decoderImplementation || '?'}${pl(v.powerEfficientDecoder)}` +
+        `${ls ? ` · quem manda diz: ${ls.w}x${ls.h} a ${ls.fps}fps, motivo ${ls.why || 'nenhum'}, modo ${ls.prio || '?'}` : ''}`);
+    }
   }
   return out.join(' · ');
+}
+// v48: minha live no diagnóstico: o que escolhi, o que a captura entrega, se o launcher está dando prioridade e se a página está "sufocada"
+function myLiveDiag(ticks) {
+  if (!screen) return '';
+  const tr = screen.getVideoTracks()[0], st = tr?.getSettings() || {};
+  const tipo = { monitor: 'tela inteira', window: 'janela', browser: 'aba' }[st.displaySurface] || st.displaySurface || '?';
+  const prio = launcherV >= 19 ? (beatOkAt && Date.now() - beatOkAt < 25000 ? 'ligada' : 'NÃO confirmada') : launcherV ? 'launcher antigo (sem prioridade)' : 'aberto no navegador (sem prioridade)';
+  return `Minha live: ${qName($('quality').value)} (valendo ${effKey()}) · modo ${livePrio()} · ${screenKind === 'cam' ? 'câmera' : tipo}` +
+    ` · captura ${st.width || '?'}x${st.height || '?'} pedida a ${Math.round(st.frameRate || 0)}, entregando ${Math.round(trackFps(tr))}fps` +
+    ` · prioridade do launcher: ${prio} · página escondida: ${document.hidden ? 'sim' : 'não'} · relógio da página ${ticks}/20`;
 }
 const diagPrev = new Map();
 async function callDiag() {
@@ -5939,7 +5963,11 @@ setInterval(() => { if (room && members.size) callDiag().catch(() => {}); }, 100
 $('btnDiag').onclick = async () => {
   const b = $('btnDiag'); b.disabled = true; b.textContent = 'Medindo...';
   try {
+    // v48: nos 2 s de espera conta quantas vezes um relógio de 100 ms consegue rodar (20 = página folgada; bem menos = PC sufocando o Concorde)
+    let ticks = 0; const tk = setInterval(() => ticks++, 100);
+    trackFps(screen?.getVideoTracks()[0]); // v48: primeira medida da captura; a segunda sai na linha "Minha live", 2 s depois
     await callDiag(); await new Promise(r => setTimeout(r, 2000)); // duas medidas pra ter o bitrate
+    clearInterval(tk);
     const call = await callDiag();
     let upd = null; try { upd = await (await fetch('/api/update', { headers: { 'X-TelaCall': '1' }, cache: 'no-store' })).json(); } catch {}
     const fr = [...online.entries()].map(([c, o]) => `${c}:${o.conn?._idOk ? 'verificado' : o.conn?._legacy ? 'app-antigo' : '?'}`);
@@ -5949,10 +5977,11 @@ $('btnDiag').onclick = async () => {
       `Navegador: ${navigator.userAgent.match(/(Edg|Chrome|Firefox)\/[\d.]+/)?.[0] || '?'} · online: ${navigator.onLine}`,
       `Amigos online (${online.size}): ${fr.join(' ') || 'nenhum'}`,
       room ? `Call: ${members.size + 1} pessoas` : 'Fora de call',
+      myLiveDiag(ticks), // v48
       ...call.map(r => `  ${r.code}: ${r.tipo}${r.ping != null ? ' · ping ' + r.ping + ' ms' : ''}${r.perda != null ? ' · perda ' + r.perda + '%' : ''}${r.kbpsIn != null ? ' · voz ' + r.kbpsIn + '↓ ' + r.kbpsOut + '↑ kbps' : ''}${r.voz ? '' : ' · SEM VOZ'}`),
     ];
     for (const m of members.values()) { const t = await liveCodec(m).catch(() => ''); if (t) lines.push(`  ${codeOf(m.id) || '?'} live: ${t}`); } // v46
-    const txt = lines.join('\n');
+    const txt = lines.filter(Boolean).join('\n'); // v48: sem linha vazia quando não estou transmitindo
     await navigator.clipboard.writeText(txt).catch(() => {});
     console.log(txt); window._lastDiag = txt;
     toast('📋 Diagnóstico copiado: cole (Ctrl+V) na conversa com quem for ajudar.', 5000);
@@ -6203,12 +6232,16 @@ function liveControl(outs, now) {
 // (L1) Avisa o Concorde.exe (launcher 19 em diante) que estou transmitindo a tela: ele sobe a prioridade do app no Windows
 // pra live não perder quadros com o jogo usando o processador todo (medido: de 26 pra 56 fps). Repete a cada 10 s; se o
 // app travar e parar de avisar, o launcher volta ao normal sozinho em 30 s. Site e launcher antigo: não faz nada.
-let beatOn = false;
+// v48: sem a prioridade do launcher (aberto no navegador, launcher antigo ou aviso recusado) a live sofre mais com jogo pesado
+const noBoost = () => launcherV < 19 || !beatOkAt || Date.now() - beatOkAt > 25000;
+let beatOn = false, beatOkAt = 0; // v48: beatOkAt = quando o launcher aceitou o último aviso de live
 function liveBeat(tick) {
   const on = !!screen && screenKind === 'screen';
   if (launcherV < 19 || (on === beatOn && !(tick && on))) return;
   beatOn = on;
-  fetch('/api/live?on=' + (on ? 1 : 0), { method: 'POST', headers: { 'X-TelaCall': '1' }, cache: 'no-store' }).catch(() => {});
+  // v48: guarda se o launcher aceitou o aviso (prioridade ligada): aparece no "Copiar diagnóstico"
+  fetch('/api/live?on=' + (on ? 1 : 0), { method: 'POST', headers: { 'X-TelaCall': '1' }, cache: 'no-store' })
+    .then(r => { beatOkAt = on && r.ok ? Date.now() : 0; }).catch(() => { beatOkAt = 0; });
 }
 setInterval(() => liveBeat(true), 10000);
 // (L5) com a live da tela no ar (ou com a janela escondida) os enfeites animados ficam parados: ver "body.calm" no CSS
@@ -6673,7 +6706,8 @@ function paintLiveInfo() {
     const why = x.r === 'internet' ? '📶 sua internet (upload) não está dando conta' : x.r === 'cpu' || x.r === 'pc' ? '💻 seu PC está pesado pra codificar a live'
       : x.r === 'peso' ? `🎞️ muito movimento pra caber em ${fmtMbps(q.kbps)}: ${dropWord()}`
       : x.lad ? `🎮 FPS estável: a resolução desceu um degrau pra segurar o fps (${x.ladWhy === 'pc' ? 'PC pesado' : x.ladWhy === 'internet' ? 'internet' : 'muito movimento'}). Volta sozinha.`
-      : lowCapTicks >= 2 ? `🎮 sua tela entrega só ${capFps}fps (jogo: placa de vídeo cheia, limite o FPS do jogo · filme: é normal)`
+      // v48: não é só a placa: o processador cheio também derruba a captura (medido na bancada: processador no talo = 24fps)
+      : lowCapTicks >= 2 ? `🎮 sua tela entrega só ${capFps}fps (jogo: PC no limite, limite o FPS do jogo${noBoost() ? ' e abra pelo Concorde atualizado' : ''} · filme: é normal)`
       : rec?.loss >= 3 ? `⚠️ perdendo ${rec.loss}% no caminho (internet dele ou a sua)`
       : x.h >= srcH * 0.95 ? '✅ qualidade cheia' : '';
     const cls = limited ? (x.h < srcH * 0.6 || fps < q.fps * 0.6 ? 'bad' : 'mid') : rec?.loss >= 3 || lowCapTicks >= 2 || x.lad ? 'mid' : 'good';
@@ -6743,14 +6777,17 @@ setInterval(async () => {
       if (worst) {
         w = worst.frameWidth; h = worst.frameHeight; fps = worst.framesPerSecond || 0;
         why = { internet: ' · internet', peso: ' · muito movimento', pc: ' · PC pesado' }[limitOf(worst, worstAvail)] || '';
-        // a própria captura não chega a 60: quase sempre é jogo usando a placa de vídeo inteira (testado: placa a 100% = ~25fps)
+        // a própria captura não chega a 60: jogo usando o PC inteiro (placa de vídeo ou processador). v48: o "placa a 100% = ~25fps" antigo
+        // vinha de um jogo de mentira que desenhava cada quadro num bloco só; desenhando em pedaços (como jogo de verdade) a live acompanha o jogo.
+        // Já o processador no talo derruba a captura pra ~24fps, e volta pra ~52 com a prioridade do launcher (19 em diante).
         const gpuLow = !why && effQ().fps >= 60 && cap && cap < 50 && fps < 50;
         lowCapTicks = gpuLow ? lowCapTicks + 1 : 0;
         // filme tem 24/30 quadros: captura baixa aí é normal. Jogo com a placa de vídeo cheia também derruba a captura.
         if (lowCapTicks >= 2) why = ` · captura a ${Math.round(cap)}fps`;
         if (lowCapTicks === 5 && !lowCapWarned) {
           lowCapWarned = true;
-          toast(`🎮 Sua tela está entregando só ${Math.round(cap)}fps pra live. Se for jogo, é a placa de vídeo cheia: limite o FPS do jogo (ex.: 120, ou ligue o V-Sync / Radeon Chill) que a live fica lisa. Se for filme ou vídeo, é normal, pode ignorar.`, 12000);
+          // v48: o aviso fala do PC todo (placa ou processador) e, sem a prioridade do launcher, manda abrir pelo Concorde atualizado
+          toast(`🎮 Sua tela está entregando só ${Math.round(cap)}fps pra live. Se for jogo, o PC está no limite (placa de vídeo ou processador): ${noBoost() ? 'abra o Concorde pelo programa atualizado (ele dá prioridade pra live) e ' : ''}limite o FPS do jogo (ex.: 120, ou ligue o V-Sync / Radeon Chill) que a live fica lisa. Se for filme ou vídeo, é normal, pode ignorar.`, 12000);
         }
         // o upload não aguenta a qualidade escolhida: a resolução (fps liso) ou o fps (resolução fixa) caiu bastante
         if (!why && outs.some(([x]) => x._lad?.i)) why = ' · FPS estável'; // v45: resolução menor de propósito, o fps está liso
@@ -6779,7 +6816,7 @@ setInterval(async () => {
       badge.title = (why.includes('estável') ? 'FPS estável: a resolução desceu um degrau pra segurar o fps. Volta sozinha quando o PC ou a internet folgarem.'
         : why ? 'A qualidade caiu por causa ' + (why.includes('internet') ? 'da internet (upload). Tente 30fps ou 720p.'
         : why.includes('movimento') ? `da imagem com muito movimento, que não cabe nos Mbps da qualidade escolhida: ${dropWord()}.`
-        : why.includes('captura') ? 'da tela entregando poucos quadros. Jogo: a placa de vídeo está cheia, limite o FPS do jogo (ex.: 120) ou ligue o V-Sync / Radeon Chill. Filme ou vídeo: é normal (24 ou 30 quadros).'
+        : why.includes('captura') ? 'da tela entregando poucos quadros. Jogo: o PC está no limite (placa de vídeo ou processador), limite o FPS do jogo (ex.: 120) ou ligue o V-Sync / Radeon Chill' + (noBoost() ? ' e abra pelo Concorde atualizado' : '') + '. Filme ou vídeo: é normal (24 ou 30 quadros).' // v48
         : 'do PC pesado. Feche programas ou use 720p.') : 'Qualidade que está saindo pros amigos') + '\nClique pra ver o que está chegando em cada amigo.';
       // conta pra cada um como está saindo pra ele: o selo de quem assiste mostra o motivo (ex.: "internet de Pingo")
       for (const [m, o, , avail] of outs) if (m.data?.open)
@@ -6819,7 +6856,7 @@ setInterval(async () => {
       : why.includes('internet') ? `A internet (upload) de ${who} não está dando conta da qualidade escolhida, por isso a imagem caiu. ${who} pode escolher uma qualidade menor.`
       : why.includes('PC') ? `O PC de ${who} está pesado demais pra codificar a live. Fechar programas ou usar 720p ajuda.`
       : why.includes('movimento') ? `A imagem de ${who} tem tanto movimento que não cabe nos Mbps da qualidade escolhida: ${drop}.`
-      : why.includes('captura') ? `A tela de ${who} está entregando poucos quadros. Se for jogo, a placa de vídeo dele está cheia (limitar o FPS do jogo ajuda). Se for filme, é normal.`
+      : why.includes('captura') ? `A tela de ${who} está entregando poucos quadros. Se for jogo, o PC dele está no limite (placa de vídeo ou processador): limitar o FPS do jogo ajuda. Se for filme, é normal. Peça pra ${who} clicar em "Copiar diagnóstico" durante a live e te mandar.` // v48
       : `Estão se perdendo pacotes no caminho (${Math.round(loss * 100)}%): pode ser a sua internet ou a de ${who}. Wi-Fi fraco e downloads ao mesmo tempo pioram.`;
   }
 }, 2000);
