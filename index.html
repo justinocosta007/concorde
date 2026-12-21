@@ -254,6 +254,11 @@
   .pgBtn:hover{background:#34343a}
   .friend .st.game svg,.dm .st svg{width:14px;height:14px;fill:currentColor;flex:none}
   #appPick .card{width:min(520px,100%);max-height:86vh}
+  /* v49: janelinha "o que transmitir" da captura própria (mesmo jeito da janelinha do som) */
+  #srcPick .card{width:min(560px,100%);max-height:86vh}
+  #srcPick h2{margin:0;font-size:20px}
+  #srcPick .sec{font-size:12px;font-weight:700;text-transform:uppercase;color:var(--muted);margin:8px 2px 2px}
+  #srcPick .apRow .st{font-size:12px;color:var(--muted)}
   #appPick h2{margin:0;font-size:20px}
   .apList{overflow:auto;max-height:46vh;display:flex;flex-direction:column;gap:4px;margin-top:4px}
   .apRow{display:flex;align-items:center;gap:12px;padding:9px 10px;border-radius:8px;background:#202024;cursor:pointer;border:1px solid transparent}
@@ -1315,6 +1320,7 @@
           <option value="fps">FPS liso: segura o fps (a resolução varia, pode ficar borrada)</option></select></div>
         <div class="tip">O FPS estável vale pra 60fps (jogo): quando o fps cai, a resolução desce um degrau (no máximo até 720p em Full HD, ou 960p em Quad HD) e volta sozinha quando melhora. Em 30fps (filme, texto) a resolução fica fixa.</div>
         <div class="tog"><div><b>Ajustar a qualidade pelo número de pessoas</b><div class="tip">Em 60fps: Quad HD só com 1 pessoa assistindo, Full HD até 3 e 720p de 4 em diante. Cada pessoa a mais pesa no seu PC e no seu upload. Volta sozinha quando sai gente.</div></div><input type="checkbox" class="tsw" id="sLiveAuto"></div>
+        <div class="tog"><div><b>Captura do Concorde (60 fps de verdade)</b><div class="tip">O programa do Concorde captura a tela ou a janela sozinho, sem a captura do navegador, que num monitor de 144 Hz fica presa em 48 fps. Vale pra até Full HD (1080p) e precisa do programa atualizado e do Windows 11 (24H2 ou mais novo). Em Quad HD, no site ou com esta opção desligada, usa a captura do navegador.</div></div><input type="checkbox" class="tsw" id="sNatCap"></div>
         <div class="tog"><div><b>Mostrar prévias da transmissão</b><div class="tip">Permite que os outros vejam uma prévia (fotinho atualizada) da sua transmissão antes de entrarem nela.</div></div><input type="checkbox" class="tsw" id="sLivePrev"></div>
         <div class="tog"><div><b>Prévia também pra amigos fora da call</b><div class="tip">Manda a fotinho da sua tela (a cada 10 s) pra todos os amigos online, mesmo quem não está na call. Desligado = só quem está na mesma call vê.</div></div><input type="checkbox" class="tsw" id="sPrevOut"></div>
         <div class="tog"><div><b>Mostrar configurações avançadas da transmissão</b><div class="tip">Atenuação da transmissão, intensidade da atenuação e mais</div></div><button class="ib advBtn" id="sAdvBtn">⌄</button></div>
@@ -1360,7 +1366,7 @@
 
 <script>
 // aumente a cada atualização: os .exe dos amigos baixam sozinhos quando o número sobe
-const APP_VERSION = 48; // v47: visual igual ao Discord novo (só a aparência; o protocolo entre os PCs não mudou)
+const APP_VERSION = 49; // v47: visual igual ao Discord novo (só a aparência; o protocolo entre os PCs não mudou)
 const $ = id => document.getElementById(id);
 const PREFIX = 'telacall-v1-';
 const ICE = { iceServers: [
@@ -5688,6 +5694,7 @@ function paintSettings() {
   $('optAiNs').checked = settings.aiNs !== false; $('optAiNs').disabled = settings.inProf === 'studio';
   $('sQuality').value = $('quality').value; $('sShareAudio').checked = $('shareAudio').checked; $('sCutOwn').checked = settings.cutOwn;
   $('sPrio').value = liveMode(); $('sLiveAuto').checked = settings.liveAuto !== false; // v45
+  $('sNatCap').checked = settings.natCap !== false; // v49
   $('sNotif').checked = notifOk(); // v46 (D2)
   $('sndVol').value = settings.sndVol; $('optGame').checked = settings.showGame !== false;
   $('sLivePrev').checked = settings.livePreview; $('sPrevOut').checked = !!settings.prevOut; $('sHideIp').checked = !!settings.hideIp; $('sDuck').checked = settings.duck; $('sDuckAmt').value = settings.duckAmt;
@@ -5827,6 +5834,7 @@ $('sLivePrev').onchange = () => { settings.livePreview = $('sLivePrev').checked;
 $('sPrevOut').onchange = () => { settings.prevOut = $('sPrevOut').checked; save('settings', settings); };
 // v45 (L4): liga/desliga os degraus pelo número de pessoas assistindo (vale na hora)
 $('sLiveAuto').onchange = () => { settings.liveAuto = $('sLiveAuto').checked; save('settings', settings); retier(); };
+$('sNatCap').onchange = () => { settings.natCap = $('sNatCap').checked; save('settings', settings); }; // v49: vale na próxima live
 // ---------- v46 (D2): avisos do Windows e piscar na barra de tarefas ----------
 // Mensagem direta, menção e chamada viram um aviso no canto da tela (igual o Discord) quando o Concorde está atrás
 // de outra janela (jogo, navegador). O botão dele na barra de tarefas pisca junto: isso precisa do launcher 20, porque
@@ -5940,6 +5948,7 @@ function myLiveDiag(ticks) {
   const tipo = { monitor: 'tela inteira', window: 'janela', browser: 'aba' }[st.displaySurface] || st.displaySurface || '?';
   const prio = launcherV >= 19 ? (beatOkAt && Date.now() - beatOkAt < 25000 ? 'ligada' : 'NÃO confirmada') : launcherV ? 'launcher antigo (sem prioridade)' : 'aberto no navegador (sem prioridade)';
   return `Minha live: ${qName($('quality').value)} (valendo ${effKey()}) · modo ${livePrio()} · ${screenKind === 'cam' ? 'câmera' : tipo}` +
+    ` · capturado pelo ${tr?._nat ? 'Concorde (programa 21)' : 'navegador'}` + // v49
     ` · captura ${st.width || '?'}x${st.height || '?'} pedida a ${Math.round(st.frameRate || 0)}, entregando ${Math.round(trackFps(tr))}fps` +
     ` · prioridade do launcher: ${prio} · página escondida: ${document.hidden ? 'sim' : 'não'} · relógio da página ${ticks}/20`;
 }
@@ -6482,15 +6491,132 @@ async function startShare() {
   if (!apps) return beginShare('system'); // site ou Windows antigo: som do sistema, como antes
   const choice = await pickAudioApp(apps);
   if (choice === undefined) return toast('Compartilhamento cancelado.');
+  // v49: até Full HD, com o programa 21 e o Windows novo, a tela/janela é escolhida aqui e capturada pelo Concorde (60 fps)
+  if (curQ().h <= 1080) {
+    const srcs = await natSources();
+    if (srcs) {
+      const v = await pickVideoSource(srcs);
+      if (v === undefined) return toast('Compartilhamento cancelado.');
+      if (v !== 'browser') return beginShare(choice, v);
+    }
+  }
   return beginShare(choice);
 }
+// ---------- v49: captura própria (launcher 21) ----------
+// O navegador captura pelo Windows com "1 quadro a cada 1/60 s": num monitor de 144 Hz vira 1 a cada 3 quadros do
+// monitor = 48 fps (medido em 21/12/2026). O Concorde.exe 21 captura sem esse limite, a placa de vídeo converte e cada
+// quadro chega aqui por WebSocket; a live segue igual (mesmo codificador, mesmo protocolo: quem assiste não percebe a troca).
+async function natSources() {
+  if (launcherV < 21 || settings.natCap === false || typeof MediaStreamTrackGenerator !== 'function') return null;
+  try {
+    const r = await fetch('/api/capture/sources', { headers: { 'X-TelaCall': '1' }, cache: 'no-store' });
+    if (!r.ok) return null;
+    const j = await r.json();
+    return j.supported ? j : null; // Windows sem o ajuste novo: a captura própria daria os mesmos 48 fps, fica a do navegador
+  } catch { return null; }
+}
+// janelinha: o que transmitir? (resolve com { id, kind, name }, 'browser' = usar a janelinha do navegador, undefined = cancelou)
+function pickVideoSource(srcs) {
+  return new Promise(resolve => {
+    const last = load('lastVideoSrc', '');
+    const wrap = el('div', 'modal'); wrap.id = 'srcPick';
+    const card = el('div', 'card');
+    card.append(el('h2', '', '🖥️ O que você quer transmitir?'),
+      el('p', '', 'Escolha a janela do jogo ou do filme, ou uma tela inteira. O Concorde captura sozinho, a até 60 fps.'));
+    const find = document.createElement('input'); find.placeholder = 'Buscar janela...';
+    const list = el('div', 'apList');
+    const done = v => { wrap.remove(); resolve(v); };
+    const icon = n => /chrome|msedge|firefox|opera|brave/i.test(n) ? '🌐' : /vlc|mpc|potplayer|netflix|prime|disney/i.test(n) ? '🎬' : /spotify/i.test(n) ? '🎵' : MEDIA_APPS.test(n) ? '🎮' : '🪟';
+    const row = (ic, nm, st, v, isLast) => {
+      const r = el('div', 'apRow' + (isLast ? ' last' : ''));
+      const info = el('div', 'info'); info.append(el('div', 'nm', nm), el('div', 'st', st));
+      r.append(el('span', 'apIc', ic), info);
+      r.onclick = () => { save('lastVideoSrc', v.key); done(v); };
+      return r;
+    };
+    const paint = () => {
+      list.innerHTML = '';
+      const q = find.value.trim().toLowerCase();
+      if (!q && srcs.screens.length) {
+        list.appendChild(el('div', 'sec', 'Telas'));
+        srcs.screens.forEach((m, i) => list.appendChild(row('🖥️', `Tela ${i + 1}${m.primary ? ' (principal)' : ''}`, `${m.w}×${m.h}${m.hz ? ' · ' + m.hz + ' Hz' : ''}`,
+          { id: m.id, kind: 'monitor', name: 'Tela ' + (i + 1), key: 'tela' + i }, last === 'tela' + i)));
+      }
+      const ws = srcs.windows.filter(w => !q || (w.title + ' ' + w.app).toLowerCase().includes(q));
+      if (ws.length) list.appendChild(el('div', 'sec', 'Janelas'));
+      for (const w of ws) list.appendChild(row(icon(w.app), w.title, w.app + '.exe' + (w.min ? ' · minimizada (abra antes de transmitir)' : ''),
+        { id: w.id, kind: 'window', name: w.title, key: 'app:' + w.app }, last === 'app:' + w.app));
+      if (!list.children.length) list.appendChild(el('div', 'hint', 'Nenhuma janela com esse nome.'));
+    };
+    find.oninput = paint;
+    const btns = el('div', 'apBtns');
+    const nav = el('button', '', 'Usar a escolha do navegador'); nav.title = 'A janelinha de sempre do navegador (fica em 48 fps num monitor de 144 Hz)';
+    nav.onclick = () => done('browser');
+    const cancel = el('button', '', 'Cancelar'); cancel.onclick = () => done(undefined);
+    btns.append(nav, cancel);
+    card.append(find, list, btns);
+    wrap.appendChild(card);
+    wrap.onclick = e => { if (e.target === wrap) done(undefined); };
+    document.body.appendChild(wrap);
+    paint(); find.focus();
+  });
+}
+// abre a captura no programa e devolve uma MediaStream com a trilha de vídeo que recebe os quadros (ou dá erro)
+function nativeStream(src, q) {
+  return new Promise((resolve, reject) => {
+    const ws = new WebSocket(`ws://${location.host}/api/capture?src=${encodeURIComponent(src.id)}&w=${q.w}&h=${q.h}&fps=${q.fps}`);
+    ws.binaryType = 'arraybuffer';
+    const gen = new MediaStreamTrackGenerator({ kind: 'video' }), wr = gen.writable.getWriter();
+    const nat = { ws, w: 0, h: 0, n: 0, fps: q.fps, kind: src.kind, err: '' };
+    let ready = false;
+    const fail = msg => { if (ready) return; ready = true; clearTimeout(to); try { ws.close(); } catch {} gen.stop(); reject(new Error(msg)); };
+    const to = setTimeout(() => fail('o programa não respondeu'), 8000);
+    ws.onmessage = e => {
+      if (typeof e.data === 'string') {
+        const i = e.data.indexOf(':'), k = e.data.slice(0, i), v = e.data.slice(i + 1);
+        if (k === 'ok' || k === 'size') {
+          try { const j = JSON.parse(v); nat.w = j.w; nat.h = j.h; } catch {}
+          if (k === 'ok' && !ready) { ready = true; clearTimeout(to); resolve(new MediaStream([gen])); }
+        } else if (k === 'erro') { nat.err = v; fail(v); }
+        return;
+      }
+      if (wr.desiredSize !== null && wr.desiredSize <= 0) return; // a live ainda não pegou o anterior: pula esse
+      const dv = new DataView(e.data), w = dv.getUint32(0, true), h = dv.getUint32(4, true);
+      try {
+        wr.write(new VideoFrame(new Uint8Array(e.data, 32), { format: 'NV12', codedWidth: w, codedHeight: h, timestamp: Math.round(performance.now() * 1000),
+          colorSpace: { primaries: 'bt709', transfer: 'bt709', matrix: 'bt709', fullRange: false } })).catch(() => {});
+        nat.n++;
+      } catch {}
+    };
+    ws.onerror = () => fail('não deu pra falar com o programa');
+    ws.onclose = () => {
+      if (!ready) return fail('o programa fechou a captura');
+      if (screen && screen.getVideoTracks()[0] === gen) { toast(nat.err ? `🖥️ A live parou: ${nat.err}.` : '🖥️ A captura da tela parou.'); stopShare(); }
+    };
+    // a trilha se comporta como a do navegador pro resto do app: tamanho, fps entregue e troca de qualidade
+    gen._nat = nat;
+    Object.defineProperty(gen, 'getSettings', { value: () => ({ width: nat.w, height: nat.h, frameRate: nat.fps, displaySurface: nat.kind, deviceId: 'concorde:' + src.id }) });
+    Object.defineProperty(gen, 'stats', { get: () => ({ totalFrames: nat.n }) });
+    Object.defineProperty(gen, 'applyConstraints', { value: async c => {
+      const w = c?.width?.ideal, h = c?.height?.ideal, f = c?.frameRate?.max || c?.frameRate?.ideal;
+      if (f) nat.fps = f;
+      if (ws.readyState === 1) ws.send(JSON.stringify({ w, h, fps: f }));
+    } });
+  });
+}
 // audioSrc: 'system' (som do PC inteiro), null (sem som) ou { pid, name } (só o som desse programa)
-async function beginShare(audioSrc) {
+async function beginShare(audioSrc, natSrc) {
   const q = curQ();
   const old = screen;
   const sysAudio = audioSrc === 'system';
+  // v49: escolheu a tela/janela pela captura própria: tenta ela; se o programa não conseguir, cai na do navegador
+  let nat = null;
+  if (natSrc) {
+    try { nat = await nativeStream(natSrc, q); }
+    catch (e) { toast(`A captura do Concorde não deu (${e.message}). Usando a do navegador.`, 6000); }
+  }
   try {
-    const got = await navigator.mediaDevices.getDisplayMedia({
+    const got = nat || await navigator.mediaDevices.getDisplayMedia({
       video: { width: { ideal: q.w }, height: { ideal: q.h }, frameRate: capRate(q) },
       // som do PC cru (sem filtros de voz), em estéreo, e sem as vozes da própria call (evita eco)
       // restrictOwnAudio tira as vozes da call do som (sem eco), mas no Windows corta TODO o som do
@@ -6533,7 +6659,9 @@ async function beginShare(audioSrc) {
 function stopShare() {
   if (!screen) return;
   screenKind === 'cam' ? SND.camOff() : SND.streamStop();
+  const nv = screen.getVideoTracks()[0]?._nat; // v49: captura própria: avisa o programa que acabou
   screen.getTracks().forEach(t => t.stop());
+  if (nv) try { nv.ws.close(); } catch {}
   stopAppAudio();
   screen = null; tierQ = ''; tierUpAt = 0; liveBud.total = 0; // v45
   for (const m of members.values()) { try { m.screenOut?.close(); } catch {} m.screenOut = null; m.watching = false; }
