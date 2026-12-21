@@ -61,7 +61,7 @@ $w.Write($png); $w.Flush()
 # - versão do app: "const APP_VERSION = N;" no TelaCall.html (aumente a cada atualização)
 # - versão do .exe: $LauncherVersion abaixo (aumente só quando mudar o Launcher.cs)
 # - endereço de onde os apps buscam a versão nova: fonte\update-url.txt (o link do GitHub Pages)
-$LauncherVersion = 20   # launcher 20 (v46, D2): /api/flash pisca o Concorde na barra de tarefas
+$LauncherVersion = 21   # launcher 21 (v49): captura própria da tela/janela (60 fps em monitor de 144 Hz)
 $html = [System.IO.File]::ReadAllText("$root\TelaCall.html")
 if ($html -notmatch 'const APP_VERSION = (\d+);') { throw "TelaCall.html sem APP_VERSION" }
 $appVersion = [int]$Matches[1]
@@ -80,13 +80,21 @@ static class Config
 [System.IO.File]::WriteAllText("$src\Config.cs", $config, (New-Object System.Text.UTF8Encoding $false))
 
 $csc = "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe"
+# launcher 21: a captura própria usa as partes do Windows de captura de tela (Windows.Graphics.Capture)
+$fw = "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319"
+$winmd = "$env:WINDIR\System32\WinMetadata"
+foreach ($f in "$winmd\Windows.Foundation.winmd", "$winmd\Windows.Graphics.winmd", "$winmd\Windows.Security.winmd", "$fw\System.Runtime.WindowsRuntime.dll") {
+  if (-not (Test-Path $f)) { throw "falta $f (precisa do Windows 10/11 com o .NET Framework 4.5 ou mais novo)" }
+}
 $exe = "$root\Concorde.exe"
 # um .exe só: é o programa, e com "setup" no nome do arquivo é o instalador (um arquivo pra assinar por versão)
 if ($Stage -ne 'site') {
   & $csc /nologo /target:winexe /optimize+ /out:"$exe" /win32icon:"$src\TelaCall.ico" `
     /resource:"$root\TelaCall.html,TelaCall.html" /resource:"$src\TelaCall.ico,Concorde.ico" `
     /r:System.Windows.Forms.dll /r:System.Drawing.dll /r:System.Management.dll /r:Microsoft.CSharp.dll /r:System.Core.dll /r:System.Security.dll `
-    "$src\Launcher.cs" "$src\AppAudio.cs" "$src\Activity.cs" "$src\Setup.cs" "$src\Config.cs"
+    /r:"$fw\System.Runtime.dll" /r:"$fw\System.Runtime.WindowsRuntime.dll" /r:"$fw\System.Runtime.InteropServices.WindowsRuntime.dll" `
+    /r:"$winmd\Windows.Foundation.winmd" /r:"$winmd\Windows.Graphics.winmd" /r:"$winmd\Windows.Security.winmd" `
+    "$src\Launcher.cs" "$src\AppAudio.cs" "$src\Activity.cs" "$src\Setup.cs" "$src\ScreenCapture.cs" "$src\Config.cs"
   if ($LASTEXITCODE -ne 0) { throw "falhou a compilação" }
   Write-Host "OK: $exe (app v$appVersion, exe v$LauncherVersion)"
 }

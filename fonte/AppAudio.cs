@@ -299,6 +299,9 @@ static class AppAudio
         return set;
     }
 
+    // launcher 21: a escolha de tela/janela da captura própria também esconde a janela do próprio Concorde
+    public static HashSet<int> ConcordeBrowserPids(string dataDir) { return ConcordeBrowsers(dataDir); }
+
     // processo "proibido": app de voz, o próprio Concorde, ou filho do navegador do Concorde
     static bool Blocked(int pid, Dictionary<int, Proc> procs, HashSet<int> browsers, int selfPid)
     {

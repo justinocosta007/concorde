@@ -472,6 +472,24 @@ static class Program
                     t.Start();
                     return; // a conexão fica aberta
                 }
+                else if (path == "/api/capture/sources" && c.Request.Headers["X-TelaCall"] == "1")
+                {
+                    // launcher 21: telas e janelas que dá pra transmitir pela captura própria (60 fps, sem a trava do navegador)
+                    byte[] body = Encoding.UTF8.GetBytes(ScreenCapture.SourcesJson(Process.GetCurrentProcess().Id, DataDir));
+                    c.Response.ContentType = "application/json; charset=utf-8";
+                    c.Response.Headers["Cache-Control"] = "no-store";
+                    c.Response.OutputStream.Write(body, 0, body.Length);
+                }
+                else if (path == "/api/capture" && c.Request.IsWebSocketRequest && c.Request.Headers["Origin"] == "http://localhost:" + Port)
+                {
+                    // launcher 21: os quadros da tela/janela escolhida vão pro app por WebSocket (só a página do próprio Concorde pode abrir)
+                    var ctx = c;
+                    var t = new Thread(() => ScreenCapture.Serve(ctx));
+                    t.IsBackground = true;
+                    t.SetApartmentState(ApartmentState.MTA);
+                    t.Start();
+                    return; // a conexão fica aberta
+                }
                 else if (path == "/api/backup" && c.Request.Headers["X-TelaCall"] == "1")
                 {
                     // cópia de segurança da conta (fora do navegador): se o navegador perder os dados, o app restaura daqui
