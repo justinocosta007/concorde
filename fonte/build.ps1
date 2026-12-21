@@ -61,7 +61,7 @@ $w.Write($png); $w.Flush()
 # - versão do app: "const APP_VERSION = N;" no TelaCall.html (aumente a cada atualização)
 # - versão do .exe: $LauncherVersion abaixo (aumente só quando mudar o Launcher.cs)
 # - endereço de onde os apps buscam a versão nova: fonte\update-url.txt (o link do GitHub Pages)
-$LauncherVersion = 21   # launcher 21 (v49): captura própria da tela/janela (60 fps em monitor de 144 Hz)
+$LauncherVersion = 22   # launcher 22 (v50): captura própria com fila de envio (Quad HD a 60 fps)
 $html = [System.IO.File]::ReadAllText("$root\TelaCall.html")
 if ($html -notmatch 'const APP_VERSION = (\d+);') { throw "TelaCall.html sem APP_VERSION" }
 $appVersion = [int]$Matches[1]

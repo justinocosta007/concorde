@@ -261,7 +261,16 @@ void main(uint3 id : SV_DispatchThreadID) {
         GraphicsCaptureItem item;
         Direct3D11CaptureFramePool pool;
         GraphicsCaptureSession session;
-        byte[] buf; volatile bool resize;
+        volatile bool resize;
+        // v50 (launcher 22): os quadros vão por uma fila curta, numa linha própria de envio. Antes o quadro novo era jogado
+        // fora sempre que o anterior ainda estava passando pra página; em Quad HD (5,5 MB por quadro) isso dava ~55 fps.
+        // Até 3 quadros na memória: um indo, um esperando (sempre o mais novo) e um sendo preparado.
+        readonly object qk = new object();
+        readonly List<byte[]> freeBufs = new List<byte[]>();
+        readonly AutoResetEvent qEv = new AutoResetEvent(false);
+        byte[] pending; int bufCount; int bufBytes; long nSkip;
+        // v50: tempos (vão pro registro no fim): envio e preparo do quadro, em ms
+        double sendSum, sendMax, convSum, convMax; long nSent, nSlowSend;
         // o WebSocket só manda uma coisa por vez: quadro e aviso de texto passam por esta "porta"
         readonly SemaphoreSlim gate = new SemaphoreSlim(1, 1);
         double due; long nFrame;
@@ -311,6 +320,7 @@ void main(uint3 id : SV_DispatchThreadID) {
                 if (!SetProp(session, "MinUpdateInterval", TimeSpan.Zero)) Program.Log("captura: MinUpdateInterval indisponível");
                 lock (gpu) Size(item.Size.Width, item.Size.Height);
                 Send("ok:{\"w\":" + W + ",\"h\":" + H + ",\"kind\":\"" + (src.StartsWith("m:") ? "monitor" : "window") + "\"}");
+                var sender = new Thread(SendLoop); sender.IsBackground = true; sender.Start(); // v50
                 session.StartCapture();
                 Program.Log("captura própria: " + src + " -> " + W + "x" + H + " a " + fps + " fps");
 
@@ -353,7 +363,7 @@ void main(uint3 id : SV_DispatchThreadID) {
                     Rel(ref ctx); Rel(ref dev);
                 }
                 try { if (ws.State == WebSocketState.Open) ws.CloseAsync(WebSocketCloseStatus.NormalClosure, "", CancellationToken.None).Wait(1000); } catch { }
-                Program.Log("captura própria: fim (" + nFrame + " quadros)");
+                Program.Log("captura própria: fim (" + nFrame + " quadros, " + nSkip + " pulados; envio " + (nSent > 0 ? sendSum / nSent : 0).ToString("0.0", CultureInfo.InvariantCulture) + " ms (máx " + sendMax.ToString("0", CultureInfo.InvariantCulture) + ", " + nSlowSend + " lentos); preparo " + (nFrame > 0 ? convSum / nFrame : 0).ToString("0.0", CultureInfo.InvariantCulture) + " ms (máx " + convMax.ToString("0", CultureInfo.InvariantCulture) + "))");
             }
         }
 
@@ -420,7 +430,7 @@ void main(uint3 id : SV_DispatchThreadID) {
             Ok(Vt<DCreateUAV>(dev, 8)(dev, uavBuf, ref ud, out uav), "CreateUnorderedAccessView");
             var sdesc = new BufDesc { ByteWidth = bytes, Usage = 3, CPUAccessFlags = 0x20000 };
             Ok(Vt<DCreateBuffer>(dev, 3)(dev, ref sdesc, IntPtr.Zero, out staging), "CreateBuffer (leitura)");
-            buf = new byte[32 + bytes];
+            lock (qk) { freeBufs.Clear(); bufCount = 0; bufBytes = 32 + (int)bytes; } // v50: memória no tamanho novo
         }
 
         void Shader()
@@ -463,31 +473,79 @@ void main(uint3 id : SV_DispatchThreadID) {
                 if (t < due - 3.0) return;
                 due += period; if (t - due > period) due = t + period;
                 if (ws.State != WebSocketState.Open) return;
-                if (!gate.Wait(0)) return; // o app ainda não pegou o anterior: pula (não acumula atraso)
-                bool sent = false;
+                byte[] buf = TakeBuf();
+                if (buf == null) { nSkip++; return; } // v50: um indo e um esperando: este fica de fora (não acumula atraso)
+                bool queued = false;
                 lock (gpu)
                 try
                 {
-                    if (dev == IntPtr.Zero) return;
+                    if (dev == IntPtr.Zero || buf.Length != 32 + W * H * 3 / 2) return;
                     var acc = (IDirect3DDxgiInterfaceAccess)(object)f.Surface;
                     IntPtr tex = acc.GetInterface(ref IID_Tex2D);
-                    try { Convert(tex, cz.Width, cz.Height); } finally { Marshal.Release(tex); }
+                    var cw = Stopwatch.StartNew();
+                    try { Convert(tex, cz.Width, cz.Height, buf); } finally { Marshal.Release(tex); }
+                    double cms = cw.Elapsed.TotalMilliseconds; convSum += cms; if (cms > convMax) convMax = cms;
                     nFrame++;
                     BitConverter.GetBytes(W).CopyTo(buf, 0); BitConverter.GetBytes(H).CopyTo(buf, 4);
                     BitConverter.GetBytes((double)nFrame).CopyTo(buf, 8);
                     BitConverter.GetBytes((DateTime.UtcNow - new DateTime(1970, 1, 1)).TotalMilliseconds).CopyTo(buf, 16);
                     BitConverter.GetBytes(t).CopyTo(buf, 24);
-                    ws.SendAsync(new ArraySegment<byte>(buf), WebSocketMessageType.Binary, true, CancellationToken.None)
-                        .ContinueWith(x => { gate.Release(); if (x.IsFaulted || x.IsCanceled) stop.Set(); });
-                    sent = true;
+                    Enqueue(buf); queued = true;
                 }
                 catch { stop.Set(); throw; }
-                finally { if (!sent) gate.Release(); }
+                finally { if (!queued) GiveBack(buf); }
             }
         }
 
+        // v50: fila de envio (ver os campos lá em cima)
+        byte[] TakeBuf()
+        {
+            lock (qk)
+            {
+                if (freeBufs.Count > 0) { var b = freeBufs[freeBufs.Count - 1]; freeBufs.RemoveAt(freeBufs.Count - 1); return b; }
+                if (bufCount < 3 && bufBytes > 0) { bufCount++; return new byte[bufBytes]; }
+                return null;
+            }
+        }
+        void GiveBack(byte[] b)
+        {
+            lock (qk) if (b.Length == bufBytes) freeBufs.Add(b); // de outro tamanho (a qualidade mudou): só larga
+        }
+        void Enqueue(byte[] b)
+        {
+            lock (qk)
+            {
+                if (pending != null) { nSkip++; if (pending.Length == bufBytes) freeBufs.Add(pending); } // o que esperava fica velho: vai o novo
+                pending = b;
+            }
+            qEv.Set();
+        }
+        void SendLoop()
+        {
+            try
+            {
+                while (!stop.WaitOne(0))
+                {
+                    if (!qEv.WaitOne(250)) continue;
+                    byte[] b; lock (qk) { b = pending; pending = null; }
+                    if (b == null) continue;
+                    try
+                    {
+                        if (!gate.Wait(2000)) continue;
+                        var sw = Stopwatch.StartNew();
+                        try { ws.SendAsync(new ArraySegment<byte>(b), WebSocketMessageType.Binary, true, CancellationToken.None).Wait(); }
+                        finally { gate.Release(); }
+                        double ms = sw.Elapsed.TotalMilliseconds; sendSum += ms; nSent++; if (ms > sendMax) sendMax = ms; if (ms > 1000.0 / fps) nSlowSend++;
+                    }
+                    catch { stop.Set(); }
+                    finally { GiveBack(b); }
+                }
+            }
+            catch { stop.Set(); }
+        }
+
         // quadro da captura (BGRA) -> cópia que o shader lê -> NV12 no tamanho de saída -> memória
-        void Convert(IntPtr tex, int contentW, int contentH)
+        void Convert(IntPtr tex, int contentW, int contentH, byte[] buf)
         {
             TexDesc d; Vt<DGetDesc>(tex, 10)(tex, out d);
             if (copyTex == IntPtr.Zero || d.Width != texW || d.Height != texH)
