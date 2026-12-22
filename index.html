@@ -912,11 +912,33 @@
   .friend button.icon:hover{color:var(--text);background:#2e2e33}
   .friend button.okb:hover{color:var(--green)}
   .friend button.nob:hover,.friend button.x:hover{color:var(--red)}
+  /* v51: pedido de amizade bem visível: cartão no canto de baixo à direita, acima da caixa de digitar (fica até você
+     responder ou fechar no ✕; os menus do botão direito continuam por cima dele),
+     número vermelho na aba "Pendente" e, na lista de pendentes, o pedido recebido destacado com botões escritos */
+  #reqPop{position:fixed;right:16px;bottom:84px;z-index:19;display:flex;flex-direction:column;gap:8px;width:min(340px,calc(100vw - 32px))}
+  #reqPop:empty{display:none}
+  #reqPop .rq{background:#232428;border:1px solid #3a3b40;border-left:4px solid var(--green);border-radius:10px;padding:12px;box-shadow:0 8px 24px #0009;animation:rqIn .25s ease-out}
+  #reqPop .rqTop{display:flex;align-items:center;gap:12px}
+  #reqPop .av{width:44px;height:44px;font-size:20px}
+  #reqPop .info{flex:1;min-width:0}
+  #reqPop .t{font-size:15px;line-height:1.3}
+  #reqPop .t b{overflow-wrap:anywhere}
+  #reqPop .u{color:var(--muted);font-size:13px;margin-top:2px}
+  #reqPop .ib{align-self:flex-start;padding:4px}
+  #reqPop .rqBt{display:flex;gap:8px;margin-top:12px}
+  #reqPop .rqBt button{flex:1;padding:7px 10px;font-weight:600}
+  #reqPop .rqMore{background:#232428;border:1px solid #3a3b40;border-radius:10px;padding:8px 12px;font-size:13px;color:var(--text2);cursor:pointer;text-align:center}
+  #reqPop .rqMore:hover{color:var(--text)}
+  @keyframes rqIn{from{transform:translateY(12px);opacity:0}to{transform:none;opacity:1}}
+  .fhTabs button .cnt{background:var(--cnt);color:#fff;border-radius:9px;font-size:12px;font-weight:700;padding:0 6px;margin-left:6px}
+  #fhList .friend.rqRow{background:#1f2a22;border:1px solid #2d5a3c;border-radius:8px;margin-bottom:6px}
+  #fhList .friend.rqRow .st{color:var(--green)}
+  #fhList .friend.rqRow button.rqOk,#fhList .friend.rqRow button.rqNo{margin-left:8px;padding:6px 14px;font-weight:600}
   /* v45 (L5): enfeites animados ficam parados enquanto você transmite a tela ou com a janela escondida (sobra PC pro jogo e pra live) */
   body.calm .orb,body.calm .ns-arco,body.calm .ns-ouro,body.calm [class*="deco-"]::after,body.calm .pfx i,body.calm .pfx::before,body.calm #liveBadge .lbDot{animation-play-state:paused!important}
   /* v45: quem pediu "menos movimento" no Windows não vê os enfeites se mexendo */
   /* v46 (D4): os pontinhos do "digitando" também param pra quem pediu menos movimento no Windows */
-  @media (prefers-reduced-motion:reduce){ .orb,.ns-arco,.ns-ouro,[class*="deco-"]::after,.pfx i,.pfx::before,#liveBadge .lbDot,#recBar .dotrec,#typing .dots i{animation:none!important} }
+  @media (prefers-reduced-motion:reduce){ .orb,.ns-arco,.ns-ouro,[class*="deco-"]::after,.pfx i,.pfx::before,#liveBadge .lbDot,#recBar .dotrec,#typing .dots i,#reqPop .rq{animation:none!important} } /* v51: cartão de pedido de amizade entra sem deslizar */
 </style>
 </head>
 <body>
@@ -1075,7 +1097,7 @@
     <div id="friendsHome" hidden>
       <div class="callhead">
         <svg class="ic" viewBox="0 0 24 24" style="color:var(--muted)"><path d="M13 10a4 4 0 1 0-8 0 4 4 0 0 0 8 0zm-4 6c-3.3 0-7 1.6-7 4v2h14v-2c0-2.4-3.7-4-7-4zm7.5-3a3.5 3.5 0 1 0 0-7v7zm1.2 3.1c1.3.8 2.3 2 2.3 3.9v2h3v-2c0-2-2.4-3.4-5.3-3.9z"/></svg> Amigos
-        <span class="fhTabs"><button data-tab="on">Disponível</button><button data-tab="all">Todos</button><button data-tab="req">Pendente</button><button data-tab="add" class="addf">Adicionar amigo</button></span>
+        <span class="fhTabs"><button data-tab="on">Disponível</button><button data-tab="all">Todos</button><button data-tab="req">Pendente<span class="cnt" id="reqTabCnt" hidden></span></button><button data-tab="add" class="addf">Adicionar amigo</button></span>
       </div>
       <div id="fhAdd" hidden>
         <b>ADICIONAR AMIGO</b>
@@ -1335,7 +1357,7 @@
       </section>
       <section data-page="sons">
         <h2>Sons</h2>
-        <div class="tog"><div><b>Avisos do Windows</b><div class="tip">Mensagem direta, menção (@você) e chamada aparecem no canto da tela, e o Concorde pisca na barra de tarefas, quando você está em outra janela (jogo, navegador).</div></div><input type="checkbox" class="tsw" id="sNotif"></div>
+        <div class="tog"><div><b>Avisos do Windows</b><div class="tip">Mensagem direta, menção (@você), chamada e pedido de amizade aparecem no canto da tela, e o Concorde pisca na barra de tarefas, quando você está em outra janela (jogo, navegador).</div></div><input type="checkbox" class="tsw" id="sNotif"></div>
         <div id="sndList"></div>
         <div class="lbl">Volume dos sons</div><input type="range" class="slider" id="sndVol" min="0" max="100" step="1">
       </section>
@@ -1359,14 +1381,15 @@
   </div>
 </div>
 <div id="updBar" hidden><span id="updText"></span><button id="updBtn" class="green"></button><button id="updLater" class="ib">✕</button></div>
-<div id="notifBar" hidden><span>O Concorde precisa da sua permissão pra mostrar avisos do Windows (mensagem direta, menção e chamada).</span><button id="notifYes" class="green">Ativar</button><button id="notifNo" class="ib" title="Agora não">✕</button></div>
+<div id="notifBar" hidden><span>O Concorde precisa da sua permissão pra mostrar avisos do Windows (mensagem direta, menção, chamada e pedido de amizade).</span><button id="notifYes" class="green">Ativar</button><button id="notifNo" class="ib" title="Agora não">✕</button></div>
 <div id="toast"></div>
+<div id="reqPop"></div><!-- v51: cartões de pedido de amizade (canto de baixo à direita) -->
 <!-- v37: aviso fixo enquanto transmite (o aviso do Edge fica escondido, então este não pode sumir) -->
 <div id="liveBadge" hidden><span class="lbDot"></span><span id="lbText">Você está ao vivo</span><button id="lbStop">Parar</button></div>
 
 <script>
 // aumente a cada atualização: os .exe dos amigos baixam sozinhos quando o número sobe
-const APP_VERSION = 50; // v47: visual igual ao Discord novo (só a aparência; o protocolo entre os PCs não mudou)
+const APP_VERSION = 51; // v51: pedido de amizade bem visível (cartão, som e aviso do Windows; o protocolo não mudou)
 const $ = id => document.getElementById(id);
 const PREFIX = 'telacall-v1-';
 const ICE = { iceServers: [
@@ -2187,8 +2210,8 @@ function onFriendData(code, conn, m) {
         addFriend(code, name, user);
         return;
       }
-      if (!requests.has(code)) toast(`${name} quer ser seu amigo`);
       requests.set(code, { conn, name, user });
+      reqArrived(code); // v51: cartão no canto, som e aviso do Windows (antes era só um aviso de 3 s no meio da tela)
     }
     renderFriends(); renderRooms();
   } else if (m.t === 'vault' && isFriend(code)) keepVault(m.v, code);
@@ -2282,6 +2305,63 @@ $('btnAdd').onclick = async () => {
 };
 $('addCode').addEventListener('keydown', e => { if (e.key === 'Enter') $('btnAdd').click(); });
 
+// ---------- v51: pedido de amizade bem visível ----------
+// Antes o pedido era só um aviso pequeno de 3 s no meio da tela, fácil de perder no meio do jogo. Agora, quando chega:
+// - um cartão no canto de baixo à direita com Aceitar e Recusar, que fica até você responder ou fechar no ✕
+//   (fechar não recusa: o pedido continua em Amigos › Pendente);
+// - o som "Pedido de amizade" (dá pra desligar em Configurações › Sons);
+// - o aviso do Windows e o Concorde piscando na barra de tarefas, se ele estiver atrás de outra janela (jogo, navegador);
+// - o número vermelho na aba "Pendente" (além do que já aparecia em "Amigos" e no ícone de cima).
+// Cada pessoa avisa uma vez por vez que o Concorde abre: a conexão com quem pediu pode cair e voltar sozinha, e sem
+// isso o mesmo pedido tocaria de novo a cada volta. Nada disso muda o que vai pros outros PCs.
+const reqNoticed = new Set(); // quem já avisou desde que o Concorde abriu
+const reqPopShow = new Set(); // quem tem cartão no canto (some quando você aceita, recusa ou fecha no ✕)
+function reqArrived(code) {
+  if (reqNoticed.has(code)) return;
+  reqNoticed.add(code); reqPopShow.add(code);
+  const r = requests.get(code), name = r?.name || code;
+  SND.friendReq();
+  if (!document.hasFocus()) winNotify(`👋 ${name} quer ser seu amigo`, (r?.user ? '@' + r.user + ' · ' : '') + 'Clique pra aceitar ou recusar', 'amizade-' + code, openPending);
+}
+function openPending() { fhTab = 'req'; showView({ type: 'friends' }); }
+function declineReq(code) {
+  const r = requests.get(code);
+  requests.delete(code); reqPopShow.delete(code);
+  try { r?.conn.close(); } catch {}
+  renderFriends();
+}
+function renderReqPop() {
+  const box = $('reqPop'); box.innerHTML = '';
+  // olhando a aba Pendente, o pedido já está na sua frente: o cartão não precisa aparecer
+  if (view.type === 'friends' && fhTab === 'req') return;
+  const list = [];
+  for (const code of [...reqPopShow]) {
+    if (isFriend(code)) { reqPopShow.delete(code); continue; } // aceitou (por aqui ou por outro lugar)
+    if (requests.has(code)) list.push(code); // quem caiu da internet volta a aparecer quando conectar de novo
+  }
+  for (const code of list.slice(-3)) {
+    const r = requests.get(code), name = r.name || code;
+    const card = el('div', 'rq'); card.dataset.code = code;
+    const top = el('div', 'rqTop'), info = el('div', 'info'), t = el('div', 't');
+    t.append(el('b', '', name), ' quer ser seu amigo');
+    info.append(t, el('div', 'u', r.user ? '@' + r.user : 'código ' + code));
+    const x = el('button', 'ib', '✕'); x.title = 'Fechar (o pedido continua em Amigos › Pendente)';
+    x.onclick = () => { reqPopShow.delete(code); renderReqPop(); };
+    top.append(avatar(name, undefined, code), info, x);
+    const bt = el('div', 'rqBt');
+    const ok = el('button', 'green rqOk', 'Aceitar'); ok.onclick = () => { reqPopShow.delete(code); addFriend(code, r.name, r.user); };
+    const no = el('button', 'rqNo', 'Recusar'); no.onclick = () => declineReq(code);
+    bt.append(ok, no);
+    card.append(top, bt);
+    box.appendChild(card);
+  }
+  if (list.length > 3) {
+    const more = el('div', 'rqMore', `+${list.length - 3} pedido${list.length > 4 ? 's' : ''} em Amigos › Pendente`);
+    more.onclick = openPending;
+    box.appendChild(more);
+  }
+}
+
 function removeFriend(code) {
   if (!confirm(`Remover ${friendName(code)} dos amigos?`)) return;
   friends = friends.filter(f => f.code !== code); save('friends', friends);
@@ -2297,10 +2377,11 @@ function renderFriends() {
     info.append(el('div', 'nm', r.name || code), el('div', 'st', (r.user ? '@' + r.user + ' · ' : '') + 'quer ser seu amigo'));
     // v47: ícones no lugar dos emojis ✅ ❌
     const ok = icoBtn('icon okb', 'ok', 'Aceitar', () => addFriend(code, r.name));
-    const no = icoBtn('icon nob', 'close', 'Recusar', () => { requests.delete(code); try { r.conn.close(); } catch {} renderFriends(); });
+    const no = icoBtn('icon nob', 'close', 'Recusar', () => declineReq(code)); // v51: recusa num lugar só
     d.append(avatar(r.name), info, ok, no); rb.appendChild(d);
   }
   $('reqBox').hidden = requests.size === 0;
+  renderReqPop(); // v51
 
   const on = $('friendsOn'), off = $('friendsOff'); on.innerHTML = ''; off.innerHTML = '';
   $('onTitle').hidden = true;
@@ -4063,6 +4144,7 @@ function showView(v) {
   $('friendsHome').hidden = v.type !== 'friends';
   if (v.type === 'text') { if (!dm) lastText = v.id; renderMsgs(true); markRead(v.id); $('msgInput').focus(); }
   if (v.type === 'friends') renderFriendsHome();
+  else renderReqPop(); // v51: saiu da aba Pendente: o cartão do pedido de amizade volta pro canto
   renderTextChans();
 }
 const openText = id => showView({ type: 'text', id });
@@ -4149,6 +4231,7 @@ function renderDms() {
   if (!ids.length) box.appendChild(el('div', 'hint', q ? 'Ninguém encontrado.' : 'Nenhuma conversa ainda. Clique em + ou no 💬 de um amigo.'));
   $('dmFriends').classList.toggle('cur', view.type === 'friends');
   $('reqCnt').hidden = !requests.size; $('reqCnt').textContent = requests.size;
+  $('reqTabCnt').hidden = !requests.size; $('reqTabCnt').textContent = requests.size; // v51: número na aba "Pendente"
   $('homeBadge').hidden = !(total + requests.size); $('homeBadge').textContent = total + requests.size > 99 ? '99+' : total + requests.size;
   // direita: perfil da pessoa na DM, ou a lista de amigos
   const dm = view.type === 'text' && isDm(view.id), fv = view.type === 'friends';
@@ -4282,8 +4365,8 @@ function renderFriendsHome() {
   $('fhSearchBox').hidden = fhTab === 'add';
   const q = $('fhFind').value.trim().toLowerCase();
   const box = $('fhList'); box.innerHTML = '';
-  const row = (code, name, status, btns) => {
-    const d = el('div', 'friend');
+  const row = (code, name, status, btns, cls = '') => { // v51: cls = destaque do pedido recebido
+    const d = el('div', 'friend' + (cls ? ' ' + cls : ''));
     const info = el('div', 'info');
     const nm = el('div', 'nm', name); nm.style.fontWeight = '600';
     info.append(nm, el('div', 'st', status));
@@ -4296,9 +4379,12 @@ function renderFriendsHome() {
   const btn = (k, title, fn, cls = '') => icoBtn('icon ' + cls, k, title, fn);
   let list = [];
   if (fhTab === 'req') {
-    for (const [code, r] of requests) row(code, r.name || code, 'Pedido de amizade recebido · ' + (r.user ? '@' + r.user : code),
-      [btn('ok', 'Aceitar', () => { addFriend(code, r.name, r.user); renderFriendsHome(); }, 'okb'),
-       btn('close', 'Recusar', () => { requests.delete(code); try { r.conn.close(); } catch {} renderFriends(); renderFriendsHome(); }, 'nob')]);
+    // v51: pedido recebido destacado em verde, com os botões escritos "Aceitar" e "Recusar" (antes eram só ícones)
+    for (const [code, r] of requests) {
+      const ok = el('button', 'green rqOk', 'Aceitar'); ok.onclick = () => { addFriend(code, r.name, r.user); renderFriendsHome(); };
+      const no = el('button', 'rqNo', 'Recusar'); no.onclick = () => { declineReq(code); renderFriendsHome(); };
+      row(code, r.name || code, 'Quer ser seu amigo · ' + (r.user ? '@' + r.user : code), [ok, no], 'rqRow');
+    }
     for (const f of friends) if (online.get(f.code) && !online.get(f.code).theyAdded) row(f.code, f.name, 'Pedido enviado', [btn('close', 'Cancelar', () => removeFriend(f.code), 'nob')]);
     $('fhTitle').textContent = `Pendente — ${box.children.length}`;
   } else if (fhTab !== 'add') {
@@ -4315,6 +4401,7 @@ function renderFriendsHome() {
     $('fhTitle').textContent = `${fhTab === 'all' ? 'Todos os amigos' : 'Online'} — ${list.length}`;
   } else $('fhTitle').textContent = '';
   if (!box.children.length && fhTab !== 'add') box.appendChild(el('div', 'hint', fhTab === 'req' ? 'Nenhum pedido pendente.' : 'Ninguém por aqui. Adicione amigos em "Adicionar amigo".'));
+  renderReqPop(); // v51: na aba Pendente o cartão do canto some (o pedido já está na frente); nas outras, volta
 }
 document.querySelectorAll('.fhTabs button').forEach(b => b.onclick = () => { fhTab = b.dataset.tab; renderFriendsHome(); if (fhTab === 'add') $('fhAddInput').focus(); });
 $('fhFind').addEventListener('input', renderFriendsHome);
@@ -4786,6 +4873,7 @@ const SOUNDS = {
   viewerJoin: ['Espectador entrou',        () => chime([[784, 0, 0.1], [1047, 0.08, 0.18]], 0.16)],
   viewerLeave:['Espectador saiu',          () => chime([[1047, 0, 0.1], [784, 0.08, 0.18]], 0.16)],
   msg:        ['Mensagem nova',            () => blip(true)],
+  friendReq:  ['Pedido de amizade',        () => chime([[659, 0, 0.12], [880, 0.1, 0.12], [1319, 0.2, 0.32, 'triangle']], 0.2)], // v51
 };
 const sndOn = k => settings.snd?.[k] !== false;
 const SND = Object.fromEntries(Object.entries(SOUNDS).map(([k, [, play]]) => [k, force => (force === true || sndOn(k)) && play()]));
