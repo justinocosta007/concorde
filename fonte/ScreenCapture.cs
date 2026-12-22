@@ -461,6 +461,7 @@ void main(uint3 id : SV_DispatchThreadID) {
                     resize = false;
                     lock (gpu)
                     {
+                        if (dev == IntPtr.Zero) return; // launcher 23 (C23): a captura já parou (corrida entre redimensionar e parar)
                         uint ow = W, oh = H;
                         Size(Math.Max(1, cz.Width), Math.Max(1, cz.Height));
                         if (W != ow || H != oh) Send("size:{\"w\":" + W + ",\"h\":" + H + "}");

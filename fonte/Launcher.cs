@@ -81,7 +81,19 @@ static class Program
             }
             catch
             {
-                if (i >= 4) { try { File.Copy(tmp, path, true); File.Delete(tmp); return; } catch { throw; } }
+                // launcher 23 (auditoria v51, C19): na última tentativa só copia o .tmp se ele tiver EXATAMENTE o texto novo.
+                // Antes copiava sem conferir: com disco cheio (ou .tmp velho/travado) trocava o arquivo bom por um vazio ou
+                // velho e ainda dizia que tinha dado certo.
+                if (i >= 4)
+                {
+                    bool tmpOk = false;
+                    try { tmpOk = File.Exists(tmp) && File.ReadAllText(tmp, Encoding.UTF8) == text; } catch { }
+                    if (!tmpOk) throw;
+                    File.Copy(tmp, path, true);
+                    if (File.ReadAllText(path, Encoding.UTF8) != text) throw new IOException("não gravou");
+                    try { File.Delete(tmp); } catch { }
+                    return;
+                }
                 Thread.Sleep(150 * (i + 1));
             }
         }
@@ -182,6 +194,8 @@ static class Program
     [STAThread]
     static void Main(string[] args)
     {
+        // launcher 23 (C24): se o programa cair por um erro não tratado, o motivo fica no log (antes sumia sem rastro)
+        AppDomain.CurrentDomain.UnhandledException += (s, e) => { try { Log("erro fatal: " + e.ExceptionObject); } catch { } };
         if (Array.IndexOf(args, "--desinstalar") >= 0) { Uninstall(Array.IndexOf(args, "--silencioso") >= 0); return; }
         if (Setup.IsInstaller(args)) { Setup.Run(args); return; } // concorde-setup.exe: este mesmo arquivo instala
         bool startup = Array.IndexOf(args, "--startup") >= 0;
@@ -205,6 +219,9 @@ static class Program
             if (AutostartEnabled()) SetAutostart(true);
 
             LoadHtml();
+            // launcher 23 (C22): acabou de se atualizar: nesta abertura não troca o .exe de novo. Se o site anunciar um número
+            // que o .exe novo não tem (erro de quem publica), antes trocava e reabria sem parar.
+            if (updated) exeReplaced = true;
             // toda vez que abre: procura atualização. Se o próprio .exe mudou, troca e abre o novo.
             if (CheckUpdates() == 2)
             {
@@ -339,7 +356,10 @@ static class Program
                 // Quem invadir o GitHub ou o site consegue trocar os arquivos, mas não consegue assinar: o Concorde recusa.
                 string sigs = null;
                 Func<string> Sigs = () => sigs ?? (sigs = Encoding.UTF8.GetString(FetchBytes(Config.UpdateUrl + "assinatura.json" + bust, 6000)));
+                // launcher 23 (C21): o .exe tem o seu próprio try. Antes, se gravar o .exe novo falhasse (antivírus, pasta só de
+                // leitura), o erro pulava também a atualização do app, e o PC ficava preso na versão velha.
                 if (!exeReplaced && lver > Config.LauncherVersion && exeName != null)
+                try
                 {
                     byte[] exe = FetchBytes(Config.UpdateUrl + Uri.EscapeDataString(exeName) + bust, 60000);
                     string why = Signed(Sigs(), "exe", lver, exe);
@@ -360,6 +380,7 @@ static class Program
                         return 2;
                     }
                 }
+                catch (Exception e) { LogOnce("atualização do exe: " + e.Message); }
                 if (ver > servedVersion)
                 {
                     byte[] page = FetchBytes(Config.UpdateUrl + "index.html" + bust, 30000);
@@ -417,7 +438,10 @@ static class Program
         while (listener.IsListening)
         {
             HttpListenerContext c;
-            try { c = listener.GetContext(); } catch { return; }
+            // launcher 23 (C20): um erro passageiro não encerra mais o atendimento (antes o programa seguia aberto, mas cópia
+            // da conta, atualização, captura e som paravam sem registro). Só sai quando o servidor foi parado de verdade.
+            try { c = listener.GetContext(); }
+            catch (Exception e) { if (!listener.IsListening) return; LogOnce("servidor: " + e.Message); Thread.Sleep(200); continue; }
             ThreadPool.QueueUserWorkItem(_ => Handle(c));
         }
     }
@@ -426,12 +450,19 @@ static class Program
     {
             try
             {
+                // launcher 23 (auditoria v51, C2): só atende pedidos do PRÓPRIO PC. O Windows escuta essa porta em todas as placas
+                // de rede: com Host "localhost", outro PC da casa (ou de uma VPN de jogo) recebia a página e, sem o firewall, a
+                // conta e a captura. O app (Edge aberto pelo programa) e o site chegam sempre pelo próprio PC.
+                if (!c.Request.IsLocal) { c.Response.StatusCode = 403; c.Response.Close(); return; }
                 string path = c.Request.Url.AbsolutePath;
                 if (path == "/" || path == "/index.html")
                 {
                     byte[] page = html;
                     c.Response.ContentType = "text/html; charset=utf-8";
                     c.Response.Headers["Cache-Control"] = "no-store";
+                    // launcher 23 (C42): outro site não consegue pôr o Concorde dentro de um quadro (iframe) pra induzir cliques
+                    c.Response.Headers["X-Frame-Options"] = "DENY";
+                    c.Response.Headers["Content-Security-Policy"] = "frame-ancestors 'none'";
                     c.Response.OutputStream.Write(page, 0, page.Length);
                 }
                 else if (path == "/api/update" && c.Request.Headers["X-TelaCall"] == "1")

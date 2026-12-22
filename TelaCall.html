@@ -1389,8 +1389,19 @@
 
 <script>
 // aumente a cada atualização: os .exe dos amigos baixam sozinhos quando o número sobe
-const APP_VERSION = 51; // v51: pedido de amizade bem visível (cartão, som e aviso do Windows; o protocolo não mudou)
+const APP_VERSION = 52; // v52: correções da auditoria geral (segurança, pedido de amizade estável, anexos, avisos; o protocolo não mudou)
 const $ = id => document.getElementById(id);
+// v52: os últimos erros do app ficam guardados SÓ na memória (no máximo 20) e saem no "Copiar diagnóstico". Antes um erro no
+// meio de uma função sumia sem rastro, e ninguém sabia por que algo não funcionou no PC de um amigo. Sem mensagens nem nomes.
+const errLog = [];
+function logErr(tipo, e) {
+  try {
+    errLog.push(new Date().toLocaleTimeString('pt-BR') + ' ' + tipo + ': ' + String(e?.stack || e?.message || e).split('\n').slice(0, 2).join(' | ').slice(0, 300));
+    if (errLog.length > 20) errLog.shift();
+  } catch {}
+}
+window.addEventListener('error', e => logErr('erro', e.error || e.message));
+window.addEventListener('unhandledrejection', e => logErr('promessa', e.reason));
 const PREFIX = 'telacall-v1-';
 const ICE = { iceServers: [
   { urls: 'stun:stun.l.google.com:19302' },
@@ -1532,15 +1543,22 @@ const streamSdpFor = kbps => sdp => videoSdp(opusSdp(sdp, STREAM_KBPS, true), kb
 const perfil = new URLSearchParams(location.search).get('perfil');
 const KEY = 'tc' + (perfil ? '-' + perfil : '');
 function load(k, d) { try { return JSON.parse(localStorage.getItem(KEY + '-' + k)) ?? d; } catch { return d; } }
+var saveFails = 0, saveWarned = false; // v52 (C9)
 function save(k, v) {
-  try { localStorage.setItem(KEY + '-' + k, JSON.stringify(v)); } catch {}
+  try { localStorage.setItem(KEY + '-' + k, JSON.stringify(v)); }
+  catch (e) {
+    // v52 (C9): antes o erro era engolido: com o espaço do Concorde cheio, mensagens, amigos e chaves deixavam de ser
+    // gravados sem ninguém saber (e sumiam ao fechar). Agora avisa uma vez e conta no "Copiar diagnóstico".
+    saveFails = (saveFails || 0) + 1; logErr('gravar ' + k, e);
+    if (!saveWarned) { saveWarned = true; setTimeout(() => toast('⚠️ Não consegui gravar no PC (o espaço do Concorde pode estar cheio). O que mudou agora pode sumir ao fechar. Em Configurações, clique em "Copiar diagnóstico" e mande pro líder.', 10000), 0); }
+  }
   if (k === 'me' || k === 'friends' || k === 'userPrefs') scheduleVault(); // a cópia com senha acompanha
   // mudou algo importante: a cópia no PC/OneDrive é atualizada logo (não espera os 2 minutos)
   if (/^(me|friends|msgs|dmOpen|dmClosed|channels|ops|userPrefs|vkey|vault|vaults|favs|reminders|settings|idkey|idpins)$/.test(k)) {
     clearTimeout(backupTimer); backupTimer = setTimeout(() => backupAccount(false), 8000);
   }
 }
-var backupTimer = null;
+var backupTimer = null, lastBackup = null; // v52 (C17): última cópia no PC (hora e se deu certo), pro diagnóstico
 
 let profile = load('me', null);        // { code, name }
 const settings = Object.assign({ micId: '', outId: '', ns: true, ec: true, agc: true, inProf: 'custom', autoSens: true, sens: -50,
@@ -1568,7 +1586,8 @@ var uiGen = 0;
 const members = new Map();             // peerId -> { id, name, muted, data, audio, audioEl, screenOut, screenIn, volume, lastSeen, analyser }
 const inCall = () => !!room;
 const streamVol = new Map(), streamMuted = new Set(); // som de cada transmissão, escolhido por quem assiste
-function setSink(media) { if (settings.outId && media.setSinkId) media.setSinkId(settings.outId).catch(() => {}); }
+// v52 (C12): '' = "Padrão do Windows". Antes, com a saída vazia não fazia nada, e voltar do fone pro padrão não valia.
+function setSink(media) { if (media.setSinkId && (settings.outId || media.sinkId)) media.setSinkId(settings.outId || '').catch(() => {}); }
 
 // ---------- utilidades ----------
 let toastTimer;
@@ -1748,7 +1767,7 @@ function boot() {
   renderSelf(); renderFriends(); updateButtons();
   showView({ type: 'text', id: 'geral' });
   try { applyHideIp(); } catch {}
-  idP().catch(() => {}).then(() => { startPeer(); startLookup(); });
+  idP().catch(() => {}).then(() => ownerResign().catch(e => logErr('assinar antigos', e))).then(() => { startPeer(); startLookup(); }); // v52 (C1)
   applyServerFlags();
   setTimeout(syncProfIdentity, 25000);
   // abriu por um link de convite: manda pedido de amizade pra quem convidou
@@ -1894,9 +1913,30 @@ async function signObj(kind, o) { const c = SIGS[kind].clean(o); if (c) o.sg = a
 // (só o que é de antes de ele atualizar pode vir sem assinatura).
 async function sigOk(kind, raw) {
   const c = SIGS[kind].clean(raw); if (!c) return true; // o resto do app descarta o inválido
-  const pin = pinOf(SIGS[kind].who(c)); if (!pin) return true;
-  if (typeof raw.sg !== 'string') return SIGS[kind].when(c) < pin.t;
+  const who = SIGS[kind].who(c), pin = pinOf(who); if (!pin) return true;
+  if (typeof raw.sg !== 'string') {
+    // v52 (C1): canal, cargo e ação "do líder" sem assinatura NÃO valem mais. Antes valiam se a data fosse de antes de
+    // OWNER_SINCE, e a data é escrita por quem manda: um amigo com o app alterado criava um cargo de admin "do líder"
+    // com data antiga, se dava esse cargo e virava admin (provado na bancada, auditoria v51, C1). O que o líder fez
+    // antes da v43 ele mesmo assina de novo ao abrir a v52 (ownerResign), e a versão assinada substitui a antiga em todos.
+    if (who === OWNER && OWNER_PUB && (kind === 'chan' || kind === 'op')) return false;
+    return SIGS[kind].when(c) < pin.t;
+  }
   return verifyText(pin.p, raw.sg, kind + '|' + canon(c));
+}
+// v52 (C1): só roda no PC do líder (código e chave do líder). Assina canais, cargos, perfis e ações dele que ainda estão
+// sem assinatura (de antes da v43). Mesma data, mas "com mais dados": as versões novas e as antigas trocam a cópia sem
+// assinatura pela assinada (regra "richer" dos canais; nas ações, a regra nova do mergeOp). Na segunda vez não há nada a fazer.
+async function ownerResign() {
+  if (!profile || profile.code !== OWNER || !OWNER_PUB) return null;
+  await idP();
+  if (myPub !== OWNER_PUB) return null; // só com a chave do líder de verdade
+  let nc = 0, no = 0;
+  for (const c of Object.values(channels)) if (c && c.mod === OWNER && typeof c.sg !== 'string') { await signObj('chan', c).catch(() => {}); if (c.sg) nc++; }
+  for (const o of Object.values(ops)) if (o && o.from === OWNER && typeof o.sg !== 'string') { await signObj('op', o).catch(() => {}); if (o.sg) no++; }
+  if (nc) saveChannels();
+  if (no) save('ops', ops);
+  return { canais: nc, acoes: no };
 }
 async function sigFilter(kind, list, max) {
   const out = [];
@@ -2136,6 +2176,10 @@ setInterval(pollFriends, 10000);
 
 setInterval(() => {
   const now = Date.now();
+  // v52 (C3): quem me pediu amizade também recebe o "estou aqui". Sem isso o app dele achava a conexão morta aos 60 s,
+  // fechava e chamava de novo: o pedido sumia e voltava a cada minuto (medido na bancada: caiu aos 58 s, voltou aos 69 s).
+  // O ping já existia: versão antiga entende.
+  for (const r of requests.values()) if (r.conn?.open) r.conn.send({ t: 'ping' });
   for (const [code, o] of online) {
     if (o.conn.open) o.conn.send({ t: 'ping' });
     // folga grande: um vídeo de 25 MB passando atrasa os pings
@@ -2187,7 +2231,7 @@ function onFriendData(code, conn, m) {
   if (m.t === 'fhello') {
     const name = cleanName(m.name), user = cleanUser(m.user);
     if (isFriend(code)) {
-      const wasReady = o?.theyAdded;
+      const wasReady = o?.theyAdded && o.conn === conn; // v52 (C16): conexão nova (o amigo reabriu o app em menos de 60 s) sincroniza de novo
       online.set(code, { conn, name, user, theyAdded: !!m.friend, lastSeen: Date.now(), room: o?.room || null });
       if (m.fc) fileChan(code, conn); // v46 (N3): os dois lados sabem usar o canal separado de arquivos
       if (Number.isFinite(m.now) && Math.abs(m.now - Date.now()) < 86400000) clockSkew.set(code, m.now - Date.now()); // v46 (S2)
@@ -2204,12 +2248,9 @@ function onFriendData(code, conn, m) {
         if (relayCfg && relayCfg.by === OWNER) conn.send({ t: 'relay', cfg: relayCfg }); // relay do servidor
       }
     } else if (m.friend && !prefOf(code).blocked) {
-      // conta acabou de ser recuperada: quem já era amigo volta sozinho (por 3 dias)
-      if (Date.now() - (load('restoredAt', 0) || 0) < 3 * 86400000) {
-        requests.set(code, { conn, name, user });
-        addFriend(code, name, user);
-        return;
-      }
+      // v52 (C6): antes, por 3 dias depois de recuperar ou importar a conta, QUALQUER pessoa que mandasse pedido virava amiga
+      // sozinha (o código não conferia se ela já era amiga) e recebia o histórico e as cópias com senha. Agora é sempre um
+      // pedido normal, com o cartão da v51: quem era amigo e ficou de fora da cópia volta com um clique em Aceitar.
       requests.set(code, { conn, name, user });
       reqArrived(code); // v51: cartão no canto, som e aviso do Windows (antes era só um aviso de 3 s no meio da tela)
     }
@@ -2331,14 +2372,20 @@ function declineReq(code) {
   renderFriends();
 }
 function renderReqPop() {
-  const box = $('reqPop'); box.innerHTML = '';
+  const box = $('reqPop');
   // olhando a aba Pendente, o pedido já está na sua frente: o cartão não precisa aparecer
-  if (view.type === 'friends' && fhTab === 'req') return;
+  const hide = view.type === 'friends' && fhTab === 'req';
   const list = [];
-  for (const code of [...reqPopShow]) {
+  if (!hide) for (const code of [...reqPopShow]) {
     if (isFriend(code)) { reqPopShow.delete(code); continue; } // aceitou (por aqui ou por outro lugar)
     if (requests.has(code)) list.push(code); // quem caiu da internet volta a aparecer quando conectar de novo
   }
+  // v52 (C4): só refaz quando muda o que aparece. Antes era refeito a cada presença ou status de qualquer amigo (8 vezes em
+  // 80 s na bancada): a animação de entrada repetia (piscava) e um clique em Aceitar podia cair no meio da troca.
+  const key = hide ? '' : JSON.stringify([list.length, list.slice(-3).map(c => [c, requests.get(c).name || '', requests.get(c).user || ''])]);
+  if (box._key === key) return;
+  box._key = key; box.innerHTML = '';
+  if (hide) return;
   for (const code of list.slice(-3)) {
     const r = requests.get(code), name = r.name || code;
     const card = el('div', 'rq'); card.dataset.code = code;
@@ -2957,7 +3004,7 @@ const saveMsgsSoon = () => { clearTimeout(msgSaveTimer); msgSaveTimer = setTimeo
 const isCode = x => typeof x === 'string' && /^[A-Z0-9]{6}$/.test(x);
 // Além de canais, a mesma lista guarda cargos ('role'), cargos de cada pessoa ('grant') e perfis ('prof').
 function cleanChannel(c) {
-  if (!c || typeof c.id !== 'string' || !/^[\w-]{1,20}$/.test(c.id)) return null;
+  if (!c || typeof c.id !== 'string' || !/^[\w-]{1,20}$/.test(c.id) || c.id in Object.prototype) return null; // v52 (C11): "__proto__" etc.
   const base = { id: c.id, type: c.type, by: isCode(c.by) ? c.by : '', mod: isCode(c.mod) ? c.mod : '',
                  ts: Number(c.ts) || 0, upd: Number(c.upd) || 0, deleted: !!c.deleted && !FIXED.has(c.id),
                  ...(typeof c.sg === 'string' && c.sg.length < 200 ? { sg: c.sg } : {}) };
@@ -3702,6 +3749,7 @@ function cleanFile(f) {
 }
 function cleanMsg(m) {
   if (!m || typeof m.id !== 'string' || m.id.length > 24 || typeof m.ch !== 'string' || m.ch.length > 20) return null;
+  if (m.ch in Object.prototype) return null; // v52 (C11): "constructor", "__proto__"... quebravam a sincronização inteira
   if (!/^[A-Z0-9]{6}$/.test(m.from)) return null;
   const text = String(m.text || '').slice(0, 2000);
   const file = m.file ? cleanFile(m.file) : null;
@@ -3712,6 +3760,10 @@ function cleanMsg(m) {
   if (m.fwd) out.fwd = cleanName(m.fwd);                                              // encaminhada (nome do autor original)
   return out;
 }
+// v52 (C8): a mensagem encaminhada usa o MESMO arquivo da original. Antes, apagar a original (ou ela sair das 300) apagava
+// o arquivo das duas. Agora só apaga quando nenhuma outra mensagem guardada usa o arquivo.
+const fileInUse = id => Object.values(msgs).some(l => Array.isArray(l) && l.some(x => x.file?.id === id));
+const dropFile = id => { if (id && !fileInUse(id)) delFile(id); };
 function addMsg(m) {
   if (msgIds.has(m.id)) return false;
   msgIds.add(m.id);
@@ -3719,7 +3771,7 @@ function addMsg(m) {
   const list = msgs[m.ch] || (msgs[m.ch] = []);
   list.push(m);
   if (list.length > 1 && list[list.length - 2].ts > m.ts) list.sort((a, b) => a.ts - b.ts);
-  if (list.length > MAX_MSGS) list.splice(0, list.length - MAX_MSGS).forEach(old => old.file && delFile(old.file.id));
+  if (list.length > MAX_MSGS) list.splice(0, list.length - MAX_MSGS).forEach(old => old.file && dropFile(old.file.id)); // v52 (C8)
   saveMsgsSoon();
   return true;
 }
@@ -3737,7 +3789,7 @@ const saveOpsSoon = () => { clearTimeout(opsSaveTimer); opsSaveTimer = setTimeou
 const opsFor = id => [...(opsIdx.get(id) || [])].map(k => ops[k]).filter(Boolean);
 function cleanOp(o) {
   if (!o || !['react', 'pin', 'del', 'edit'].includes(o.k) || typeof o.t !== 'string' || !/^\w{1,24}$/.test(o.t)) return null;
-  if (typeof o.ch !== 'string' || o.ch.length > 20 || !isCode(o.from)) return null;
+  if (typeof o.ch !== 'string' || o.ch.length > 20 || !isCode(o.from) || o.ch in Object.prototype) return null; // v52 (C11)
   const c = { k: o.k, t: o.t, ch: o.ch, from: o.from, on: !!o.on, upd: Math.min(Number(o.upd) || 0, Date.now() + 60000),
              ...(typeof o.sg === 'string' && o.sg.length < 200 ? { sg: o.sg } : {}) };
   if (o.k === 'react') { c.e = String(o.e || '').slice(0, 16); if (!c.e) return null; }
@@ -3754,7 +3806,9 @@ const msgById = (ch, id) => (msgs[ch] || []).find(x => x.id === id);
 function mergeOp(raw) {
   const o = cleanOp(raw); if (!o) return null;
   const key = opKey(o), cur = ops[key];
-  if (cur && cur.upd >= o.upd) return null;
+  // v52 (C1): mesma data mas agora assinada (o líder assinou as antigas): troca. Quem não tem a chave do autor não confere a
+  // assinatura, mas isso não abre nada novo: com data maior qualquer um já trocava.
+  if (cur && (cur.upd > o.upd || (cur.upd === o.upd && (typeof cur.sg === 'string' || typeof o.sg !== 'string')))) return null;
   ops[key] = o; idxOp(key, o); saveOpsSoon();
   return o;
 }
@@ -3777,7 +3831,7 @@ function applyOp(o) {
   if (!m) return;
   if (o.k === 'del' && isDeleted(m)) {
     const list = msgs[m.ch]; list.splice(list.indexOf(m), 1);
-    if (m.file) delFile(m.file.id);
+    if (m.file) dropFile(m.file.id); // v52 (C8)
     saveMsgsSoon();
     if (replyTo?.id === m.id) cancelReply();
     if (view.type === 'text' && view.id === m.ch) renderMsgs(); // a lista mudou: redesenha
@@ -3977,9 +4031,14 @@ const getFile = id => fileTx('readonly', s => s.get(id));
 const delFile = id => { const u = fileUrls.get(id); if (u) { URL.revokeObjectURL(u); fileUrls.delete(id); } return fileTx('readwrite', s => s.delete(id)); };
 const fileUrls = new Map();     // fileId -> blob: URL
 const pendingFiles = new Map(); // fileId -> { msg, from, asked }
+// v52 (C7): o tipo do arquivo vem de quem mandou. Foto, vídeo e áudio continuam abrindo no app; o resto (inclusive SVG, que
+// pode ter script) fica como "só baixar". Antes um .html aberto com "Abrir em nova guia" rodaria DENTRO do Concorde, com
+// acesso à conta e à chave.
+const safeType = t => /^(image\/(png|jpe?g|gif|webp|bmp|avif|x-icon)|video\/[\w.+-]+|audio\/[\w.+-]+)$/i.test(String(t || '').split(';')[0].trim()); // v52: sem os parâmetros (";codecs=opus")
 async function fileUrl(id) {
   if (fileUrls.has(id)) return fileUrls.get(id);
-  const blob = await getFile(id); if (!blob) return null;
+  let blob = await getFile(id); if (!blob) return null;
+  if (!safeType(blob.type)) blob = new Blob([blob], { type: 'application/octet-stream' }); // v52 (C7)
   const u = URL.createObjectURL(blob); fileUrls.set(id, u); return u;
 }
 
@@ -4093,7 +4152,9 @@ async function onSync(m, code, conn) {
     if (addMsg(c)) fresh++;
     // arquivos da última semana que ainda não tenho (no máximo 30 por vez)
     const known = msgIds.has(c.id) && (msgs[c.ch] || []).some(y => y.id === c.id);
-    if (known && c.file && c.ts > weekAgo && asked < 30 && !pendingFiles.has(c.file.id) && !(await getFile(c.file.id))) { askFile(c, code, conn); asked++; }
+    // v52 (C15): antes, se o download tinha começado e caído, o "já pedi" valia pra sempre e o anexo ficava em "Baixando..." até
+    // reiniciar. Agora pede de novo (o askFile já espera 60 s entre um pedido e outro).
+    if (known && c.file && c.ts > weekAgo && asked < 30 && !(await getFile(c.file.id))) { const p = pendingFiles.get(c.file.id); if (!p || Date.now() - p.asked >= 60000) { askFile(c, code, conn); asked++; } }
   }
   let actsChanged = false;
   for (const x of Array.isArray(m.ops) ? m.ops.slice(0, 2000) : []) {
@@ -4101,7 +4162,7 @@ async function onSync(m, code, conn) {
     const op = mergeOp(o); if (!op) continue;
     actsChanged = true;
     const target = msgById(op.ch, op.t);
-    if (op.k === 'del' && target && isDeleted(target)) { msgs[op.ch].splice(msgs[op.ch].indexOf(target), 1); if (target.file) delFile(target.file.id); saveMsgsSoon(); }
+    if (op.k === 'del' && target && isDeleted(target)) { msgs[op.ch].splice(msgs[op.ch].indexOf(target), 1); if (target.file) dropFile(target.file.id); saveMsgsSoon(); } // v52 (C8)
   }
   if (actsChanged) { fresh++; drawn = { ch: null, ids: [] }; }
   if (changed) saveChannels();
@@ -4669,7 +4730,7 @@ async function fillAttachment(m, att) {
     a.controls = true; a.src = url; a.preload = 'metadata'; setSink(a);
     box.append(el('span', '', '🎙️'), a);
     att.appendChild(box);
-  } else if (f.type.startsWith('image/')) {
+  } else if (f.type.startsWith('image/') && safeType(f.type)) { // v52 (C7): SVG e tipos estranhos viram arquivo pra baixar
     const img = document.createElement('img'); img.src = url; img.alt = f.name; img.title = f.name;
     img.onclick = () => { $('viewer').firstChild.src = url; $('viewer').hidden = false; };
     img.onload = () => { const b = $('msgs'); if (b.scrollHeight - b.scrollTop - b.clientHeight < img.height + 120) b.scrollTop = b.scrollHeight; };
@@ -4716,14 +4777,19 @@ function sendMsg() {
   cancelReply();
   $('msgInput').value = ''; autoGrow();
 }
-async function sendFile(blob, name, extra = {}) {
-  if (view.type !== 'text') return;
+async function sendFile(blob, name, extra = {}, to = null) {
+  // v52 (C5): "to" = a conversa onde a gravação de voz começou. Antes o áudio ia pra conversa aberta na hora de enviar:
+  // gravado numa conversa privada, podia cair num canal; na tela de amigos ou da call, sumia sem aviso.
+  const ch = to || (view.type === 'text' ? view.id : null);
+  if (!ch) return;
   if (blob.size > MAX_FILE) return toast(`"${name}" tem ${fmtSize(blob.size)}. O limite é 25 MB por arquivo.`);
   const id = randomCode(16);
   await putFile(id, blob);
-  const text = $('msgInput').value.trim().slice(0, 2000); // texto digitado vai junto, como no Discord
-  $('msgInput').value = ''; autoGrow();
-  postMsg(newMsg({ text, file: { id, name, type: blob.type || 'application/octet-stream', size: blob.size, ...extra } }));
+  const here = view.type === 'text' && view.id === ch;
+  const text = here ? $('msgInput').value.trim().slice(0, 2000) : ''; // texto digitado vai junto, como no Discord (só se for a mesma conversa)
+  if (here) { $('msgInput').value = ''; autoGrow(); }
+  postMsg(newMsg({ ch, text, file: { id, name, type: blob.type || 'application/octet-stream', size: blob.size, ...extra } }));
+  if (!here) toast('🎙️ Áudio enviado na conversa onde você começou a gravar.');
 }
 $('btnAttach').onclick = () => $('filePick').click();
 $('filePick').onchange = async () => {
@@ -4745,10 +4811,16 @@ $('chat').addEventListener('drop', async e => {
 });
 
 // mensagem de voz (até 5 minutos)
-let rec = null, recStream = null, recChunks = [], recStart = 0, recTimer = null, recSendIt = false;
+let rec = null, recStream = null, recChunks = [], recStart = 0, recTimer = null, recSendIt = false, recTo = null;
+var recOpening = false; // v52: o microfone da gravação está abrindo
 $('btnRec').onclick = async () => {
+  if ((rec && rec.state !== 'inactive') || recOpening) return; // v52: clique duplo não abre dois microfones (nem durante a abertura)
+  if (view.type !== 'text') return;
+  recTo = view.id; // v52 (C5): guarda onde a gravação começou
+  recOpening = true;
   try { recStream = await navigator.mediaDevices.getUserMedia({ audio: micConstraints(true) }); }
   catch { return toast('Microfone não liberado.'); }
+  finally { recOpening = false; }
   const type = MediaRecorder.isTypeSupported('audio/webm;codecs=opus') ? 'audio/webm;codecs=opus' : '';
   rec = new MediaRecorder(recStream, { mimeType: type || undefined, audioBitsPerSecond: 128000 });
   recChunks = []; recSendIt = false;
@@ -4758,7 +4830,7 @@ $('btnRec').onclick = async () => {
     clearInterval(recTimer);
     $('recBar').hidden = true; $('composeBox').hidden = false;
     const dur = (Date.now() - recStart) / 1000;
-    if (recSendIt && dur >= 0.5) sendFile(new Blob(recChunks, { type: rec.mimeType || 'audio/webm' }), `audio-${Date.now()}.webm`, { voice: true, dur });
+    if (recSendIt && dur >= 0.5) sendFile(new Blob(recChunks, { type: rec.mimeType || 'audio/webm' }), `audio-${Date.now()}.webm`, { voice: true, dur }, recTo); // v52 (C5)
   };
   rec.start(250);
   recStart = Date.now();
@@ -4890,10 +4962,15 @@ function blip(force) {
 }
 window.addEventListener('focus', () => { if (view.type === 'text') { markRead(view.id); renderTextChans(); } });
 
+var joiningRoom = null; // v52 (C18)
 async function joinRoom(r, targets) {
   if (room && room.id === r.id) return;
-  if (room) leaveCall();
-  await enterCall(r);
+  if (joiningRoom) return; // v52 (C18): clique duplo enquanto o microfone abre: a segunda entrada é ignorada
+  joiningRoom = r.id;
+  try {
+    if (room) leaveCall();
+    await enterCall(r);
+  } finally { joiningRoom = null; }
   const ids = targets.filter(id => id !== peer.id && codeOf(id));
   ids.forEach(connectTo);
   // se todo mundo já saiu, ninguém responde
@@ -4959,7 +5036,7 @@ $('btnDecline').onclick = () => {
 
 async function enterCall(r) {
   actx = actx || newCtx(); actx.resume();
-  if (!mic) mic = await getMic();
+  if (!mic) { const m2 = await getMic(); if (mic) { stopMic(m2); gateBack(); } else mic = m2; } // v52 (C18): duas entradas juntas ficam com um microfone só
   room = { ...r, since: Date.now() };
   watchSpeaking(me, mic);
   $('voiceBox').hidden = false;
@@ -5034,6 +5111,8 @@ let gateNode = null, gateInfo = { db: -100, thr: -50, open: false }, gateReady =
 const gateCfg = () => ({ gain: settings.micVol / 100, gate: settings.inProf !== 'studio',
                          auto: settings.inProf === 'iso' || settings.autoSens, thr: settings.sens });
 const sendGateCfg = () => gateNode?.port.postMessage(gateCfg());
+// v52: depois de jogar fora um microfone aberto a mais, o controle volta pro que ficou (antes ficava preso no jogado fora)
+function gateBack() { gateNode = mic?.node || testMic?.node || null; sendGateCfg(); }
 // Supressão de ruído com IA (RNNoise, no estilo do Krisp do Discord): tira teclado, ventilador, barulho da rua e deixa
 // a voz. Roda aqui no PC, nada do áudio sai pra internet. Se não carregar, fica a supressão normal do navegador.
 const RNN_CDN = 'https://cdn.jsdelivr.net/npm/@sapphi-red/web-noise-suppressor@0.4.1/dist/';
@@ -5547,10 +5626,19 @@ const BARS = 48;
 for (const id of ['meter', 'sensMeter']) for (let i = 0; i < BARS; i++) $(id).appendChild(document.createElement('i'));
 const dbToBars = db => Math.round(Math.max(0, Math.min(1, (db + 100) / 100)) * BARS);
 let loopback = null;
+var meterGen = 0; // v52 (C13)
 async function startMeter() {
   stopMeter();
+  // v52 (C13): se as Configurações fecharem (ou o medidor for reiniciado) enquanto o microfone abre, o microfone recém-aberto
+  // é fechado na hora. Antes ele ficava aceso, com um relógio de 60 ms rodando, até abrir e fechar as Configurações de novo.
+  const gen = meterGen;
+  if ($('settings').hidden) return;
   // fora da call usa um microfone temporário só pro medidor (já com volume e sensibilidade aplicados)
-  if (!mic) { try { testMic = await processMic(await getMicRaw()); } catch { return; } }
+  if (!mic) {
+    let t; try { t = await processMic(await getMicRaw()); } catch { return; }
+    if (gen !== meterGen || $('settings').hidden || mic) { stopMic(t); gateBack(); return; }
+    testMic = t;
+  }
   actx = actx || newCtx(); actx.resume();
   meterTimer = setInterval(() => {
     const lit = dbToBars(gateInfo.db), thrBar = dbToBars(gateInfo.thr);
@@ -5562,6 +5650,7 @@ async function startMeter() {
   }, 60);
 }
 function stopMeter() {
+  meterGen = (meterGen || 0) + 1; // v52 (C13)
   clearInterval(meterTimer);
   document.querySelectorAll('#meter i,#sensMeter i').forEach(b => b.classList.remove('lit'));
   stopLoopback();
@@ -5612,7 +5701,7 @@ function applyVoiceVol(m) {
         m.boostSrc.connect(m.boost).connect(m.limit).connect(actx.destination); m.boostOf = src;
       }
       catch { dropBoost(m); }
-      if (settings.outId && actx.setSinkId && actx.sinkId !== settings.outId) actx.setSinkId(settings.outId).catch(() => {});
+      if (actx.setSinkId && actx.sinkId !== (settings.outId || '')) actx.setSinkId(settings.outId || '').catch(() => {}); // v52 (C12)
     }
     if (m.boost) { m.boost.gain.value = off ? 0 : v; m.audioEl.volume = 1; m.audioEl.muted = true; return; }
   }
@@ -5889,6 +5978,8 @@ $('selOut').onchange = () => {
   for (const m of members.values()) if (m.audioEl) setSink(m.audioEl);
   document.querySelectorAll('.screen video').forEach(setSink);
   if (loopback) setSink(loopback);
+  // v52 (C12): quem está acima de 100% toca pelo amplificador (Web Audio): ele também troca de saída
+  if (actx?.setSinkId && actx.sinkId !== (settings.outId || '')) actx.setSinkId(settings.outId || '').catch(() => {});
 };
 $('micVol').oninput = () => { settings.micVol = +$('micVol').value; sendGateCfg(); save('settings', settings); };
 $('micVol').title = 'Arraste: 100 = normal, 200 = o dobro';
@@ -6078,6 +6169,10 @@ $('btnDiag').onclick = async () => {
       ...call.map(r => `  ${r.code}: ${r.tipo}${r.ping != null ? ' · ping ' + r.ping + ' ms' : ''}${r.perda != null ? ' · perda ' + r.perda + '%' : ''}${r.kbpsIn != null ? ' · voz ' + r.kbpsIn + '↓ ' + r.kbpsOut + '↑ kbps' : ''}${r.voz ? '' : ' · SEM VOZ'}`),
     ];
     for (const m of members.values()) { const t = await liveCodec(m).catch(() => ''); if (t) lines.push(`  ${codeOf(m.id) || '?'} live: ${t}`); } // v46
+    // v52: cópia da conta, gravação no PC e os últimos erros (sem mensagens nem nomes)
+    if (lastBackup) lines.push(`Cópia da conta no PC: ${lastBackup.ok ? 'ok' : 'FALHOU'} às ${new Date(lastBackup.at).toLocaleTimeString('pt-BR')}`);
+    if (saveFails) lines.push(`Gravar no PC: ${saveFails} falha(s)`);
+    if (errLog.length) lines.push(`Erros recentes (${errLog.length}):`, ...errLog.slice(-8).map(x => '  ' + x));
     const txt = lines.filter(Boolean).join('\n'); // v48: sem linha vazia quando não estou transmitindo
     await navigator.clipboard.writeText(txt).catch(() => {});
     console.log(txt); window._lastDiag = txt;
@@ -6521,6 +6616,8 @@ async function appAudioTrack(pid, name) {
     if (typeof e.data === 'string') return toast('🔇 Som do ' + name + ': ' + e.data.replace(/^erro:/, ''));
     node.port.postMessage(e.data, [e.data]);
   };
+  // v52 (C14): antes, se a ligação com o programa caísse, a live seguia muda e a tela ainda dizia "Som da live: só do X"
+  ws.onclose = () => { if (appAudio?.ws === ws) { logErr('som do programa', 'ligação fechou'); toast('🔇 O som do ' + name + ' parou de chegar na live. Pare e comece a live de novo pra voltar.', 8000); } };
   appAudio = { ws, ctx, name };
   const t = dest.stream.getAudioTracks()[0]; t.contentHint = 'music';
   return t;
@@ -7287,12 +7384,18 @@ function backupAccount(leaving, now, extra) {
   const url = '/api/backup?user=' + encodeURIComponent(profile.user || '') + (now ? '&agora=1' : '') + (extra ? '&' + extra + '=1' : '');
   return isExeP.then(async exe => {
     if (!exe) return;
-    await fetch(url, { method: 'POST', headers: { 'X-TelaCall': '1', 'Content-Type': 'application/json' }, body: JSON.stringify(data), keepalive: leaving && JSON.stringify(data).length < 60000 }).catch(() => {});
+    // v52 (C17): confere a resposta. Antes uma falha (disco cheio, programa travado) passava calada, até no "Sair da conta"
+    const r = await fetch(url, { method: 'POST', headers: { 'X-TelaCall': '1', 'Content-Type': 'application/json' }, body: JSON.stringify(data), keepalive: leaving && JSON.stringify(data).length < 60000 }).catch(e => { logErr('cópia da conta', e); return null; });
+    let ok = !!r?.ok;
+    if (ok) { const j = await r.clone().json().catch(() => null); if (j && j.ok === false) { ok = false; logErr('cópia da conta', 'o programa segurou a cópia' + (j.motivo ? ' (' + j.motivo + ')' : '')); } } // v52: 200 com {"ok":false} também é falha
+    lastBackup = { at: Date.now(), ok };
+    if (r && !r.ok) logErr('cópia da conta', 'HTTP ' + r.status);
     // v41: a do OneDrive vai criptografada com a senha (launcher 18 em diante não grava mais a conta em texto puro lá)
-    if (extra || leaving) return;
+    if (extra || leaving) return ok;
     const env = await sealBackup(data).catch(() => null);
     if (env) await fetch('/api/backup?nuvem=1&user=' + encodeURIComponent(profile.user || '') + (now ? '&agora=1' : ''),
       { method: 'POST', headers: { 'X-TelaCall': '1', 'Content-Type': 'application/json' }, body: JSON.stringify(env) }).catch(() => {});
+    return ok;
   });
 }
 // contas guardadas neste PC / no OneDrive (pra tela de entrar)
@@ -7328,7 +7431,11 @@ $('loGo').onclick = async () => {
   $('loGo').disabled = true; $('loGo').textContent = 'Saindo...';
   try { if (room) leaveCall(); } catch {}
   await sealVault().catch(() => {});
-  await backupAccount(false, true); // guarda a conta agora (no PC e no OneDrive) antes de apagar daqui
+  const guardou = await backupAccount(false, true); // guarda a conta agora (no PC e no OneDrive) antes de apagar daqui
+  // v52 (C17): se a cópia no PC falhou, pergunta antes de apagar (a conta ainda volta pela senha, mas pode estar mais velha)
+  if (guardou === false && !confirm('Não consegui guardar a cópia da sua conta no PC agora.\n\nSe sair, ela só volta pelo usuário e senha (pelos amigos), e pode faltar o que mudou por último.\n\nSair mesmo assim?')) {
+    $('loGo').disabled = false; $('loGo').textContent = 'Sair'; return;
+  }
   if (!perfil && await isExeP) await fetch('/api/backup?user=' + encodeURIComponent(profile.user || ''), { method: 'DELETE', headers: { 'X-TelaCall': '1' } }).catch(() => {});
   try { peer?.destroy(); lookupPeer?.destroy(); } catch {}
   profile = null;
@@ -7634,7 +7741,7 @@ async function loginWithPassword(u, pass, friendU) {
     if (b.idkey?.pub && b.idkey?.jwk) save('idkey', b.idkey);
     if (b.idpins && typeof b.idpins === 'object') save('idpins', b.idpins);
     save('vkey', r.vkey); save('vault', v);
-    save('restoredAt', Date.now()); // amigos voltam sozinhos
+    save('restoredAt', Date.now()); // v52: só fica anotado (os amigos mandam pedido normal; não aceita mais sozinho)
     return load('me', null) ? 'ok' : 'grava';
   }
   return 'senha';
