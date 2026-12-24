@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <!-- v47: cor da barra da janela igual ao fundo do topo (o Edge usa nas janelas de app) -->
 <meta name="theme-color" content="#121214">
-<title>Concroliso</title>
+<title>CROCOLISO</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect x='3' y='3' width='94' height='94' rx='29' fill='%231f9d57'/%3E%3Cpath fill='white' fill-rule='evenodd' transform='translate(50,50) scale(.76) translate(-51,-51)' d='M6,82L6,46C6,37,12,32,20,31C21,22,27,16,35,16C43,16,48,22,49,30C58,35,68,38,77,38C79,33,84,31,89,33C95,35,97,41,96,47C96,51,93,54,89,54L84.5,63L80,54L74,54L69.5,63L65,54L59,54L54.5,63L50,54L46,54C41,54,39,58,42,61L48,67L56,69L61,61L66,70L72,70.5L77,62L82,71L88,71C94,71,95,79,89,81C66,87,34,88,6,82ZM35,24C38.3,24,41,26.7,41,30C41,33.3,38.3,36,35,36C31.7,36,29,33.3,29,30C29,26.7,31.7,24,35,24Z'/%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <!-- v46: a fonte vem com media="print" (não segura a página) e o script troca pra "all" quando ela chegar: com a internet ruim o app esperava a fonte do Google pra abrir (visto 38 s) -->
@@ -22,7 +22,7 @@
     --cnt:#d22d39; --sel:#2c2c30; --hov:#1c1c1f;
   }
   *{box-sizing:border-box}
-  /* v47: tirei a "gg sans" da lista: é a fonte do Discord, é deles. Fica a Noto Sans (o Concroliso nunca baixou a gg sans) */
+  /* v47: tirei a "gg sans" da lista: é a fonte do Discord, é deles. Fica a Noto Sans (o CROCOLISO nunca baixou a gg sans) */
   html,body{margin:0;height:100%;background:var(--panel);color:var(--text);
     font:16px/1.375 "Noto Sans","Helvetica Neue",Helvetica,Arial,sans-serif;-webkit-font-smoothing:antialiased}
   button,select,input{font:inherit}
@@ -109,7 +109,7 @@
   #status{font-size:12px;font-weight:400;color:inherit}
   .scroll{flex:1;overflow:auto;padding:0 8px 8px}
   /* v47: barra do topo (40 px): lupa (busca da tela aberta), a "aba" do lugar aberto e a caixa de entrada.
-     Voltar/avançar, abas novas e ajuda do Discord não existem no Concroliso: ficaram de fora (ver a auditoria) */
+     Voltar/avançar, abas novas e ajuda do Discord não existem no CROCOLISO: ficaram de fora (ver a auditoria) */
   #topbar{display:flex;align-items:center;height:40px;padding:0 16px 0 82px;background:var(--bg);user-select:none;min-width:0}
   .tbb{position:relative;width:32px;height:32px;flex:none;padding:0;border:0;border-radius:8px;background:transparent;color:var(--text2);display:grid;place-items:center}
   .tbb:hover{background:var(--line1);color:var(--text);filter:none}
@@ -946,13 +946,13 @@
 </style>
 </head>
 <body>
-<!-- v56: símbolo do app: o crocodilo do Concroliso. O fonte\build.ps1 lê ESTE desenho pra fazer o ícone do .exe (só M, L, C e Z). O id continua o de antes -->
+<!-- v56: símbolo do app: o crocodilo do CROCOLISO. O fonte\build.ps1 lê ESTE desenho pra fazer o ícone do .exe (só M, L, C e Z). O id continua o de antes -->
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><symbol id="concordeJet" viewBox="0 0 100 100">
   <path id="croco" fill-rule="evenodd" d="M6,82L6,46C6,37,12,32,20,31C21,22,27,16,35,16C43,16,48,22,49,30C58,35,68,38,77,38C79,33,84,31,89,33C95,35,97,41,96,47C96,51,93,54,89,54L84.5,63L80,54L74,54L69.5,63L65,54L59,54L54.5,63L50,54L46,54C41,54,39,58,42,61L48,67L56,69L61,61L66,70L72,70.5L77,62L82,71L88,71C94,71,95,79,89,81C66,87,34,88,6,82ZM35,24C38.3,24,41,26.7,41,30C41,33.3,38.3,36,35,36C31.7,36,29,33.3,29,30C29,26.7,31.7,24,35,24Z"/>
 </symbol></svg>
 
 <div id="setup" hidden>
-  <div class="sbrand"><svg viewBox="0 0 100 100"><use href="#concordeJet"/></svg>Concroliso</div>
+  <div class="sbrand"><svg viewBox="0 0 100 100"><use href="#concordeJet"/></svg>CROCOLISO</div>
   <div class="orb o1"></div><div class="orb o2"></div><div class="orb o3"></div>
   <div class="card wcard">
     <div class="wleft">
@@ -987,7 +987,7 @@
     </div>
     <div class="wright">
       <div class="wlogo"><svg viewBox="0 0 100 100"><use href="#concordeJet"/></svg></div>
-      <h2>Concroliso</h2>
+      <h2>CROCOLISO</h2>
       <p>Voz em alta qualidade, tela em <b>Quad HD 60fps</b> com som e chat com os amigos.</p>
       <p class="wtip">Com usuário e senha você entra na sua conta em qualquer PC.</p>
     </div>
@@ -1193,7 +1193,7 @@
 <div id="passModal" class="modal" hidden>
   <div class="card">
     <b style="font-size:18px" id="pmTitle">🔑 Crie uma senha pra sua conta</b>
-    <div class="st" style="font-size:13px;color:#b5bac1">Se um dia o Concroliso abrir sem a sua conta (PC formatado, outro PC...), é só clicar em <b>Entrar</b> e digitar seu usuário e esta senha. Amigos e servidores voltam.</div>
+    <div class="st" style="font-size:13px;color:#b5bac1">Se um dia o CROCOLISO abrir sem a sua conta (PC formatado, outro PC...), é só clicar em <b>Entrar</b> e digitar seu usuário e esta senha. Amigos e servidores voltam.</div>
     <input id="pmPass" type="password" maxlength="64" placeholder="Senha (mínimo 8)" autocomplete="new-password">
     <input id="pmPass2" type="password" maxlength="64" placeholder="Repita a senha" autocomplete="new-password">
     <div class="pmB"><button id="pmLater">Depois</button><button id="pmSave" class="primary">Salvar senha</button></div>
@@ -1347,8 +1347,8 @@
           <option value="fps">FPS liso: segura o fps (a resolução varia, pode ficar borrada)</option></select></div>
         <div class="tip">O FPS estável vale pra 60fps (jogo): quando o fps cai, a resolução desce um degrau (no máximo até 720p em Full HD, ou 960p em Quad HD) e volta sozinha quando melhora. Em 30fps (filme, texto) a resolução fica fixa. O FPS liso faz igual e, com internet fraca, deixa a resolução cair mais ainda.</div>
         <div class="tog"><div><b>Ajustar a qualidade pelo número de pessoas</b><div class="tip">Em 60fps: Quad HD só com 1 pessoa assistindo, Full HD até 3 e 720p de 4 em diante. Cada pessoa a mais pesa no seu PC e no seu upload. Volta sozinha quando sai gente.</div></div><input type="checkbox" class="tsw" id="sLiveAuto"></div>
-        <div class="tog"><div><b>Captura do Concroliso (60 fps de verdade)</b><div class="tip">O programa do Concroliso captura a tela ou a janela sozinho, sem a captura do navegador, que num monitor de 144 Hz fica presa em 48 fps. Vale até Quad HD (1440p) e precisa do programa atualizado e do Windows 11 (24H2 ou mais novo). Em 4K, no site ou com esta opção desligada, usa a captura do navegador.</div></div><input type="checkbox" class="tsw" id="sNatCap"></div>
-        <div id="sGpuBox" hidden><div class="lbl">Placa de vídeo do Concroliso</div>
+        <div class="tog"><div><b>Captura do CROCOLISO (60 fps de verdade)</b><div class="tip">O programa do CROCOLISO captura a tela ou a janela sozinho, sem a captura do navegador, que num monitor de 144 Hz fica presa em 48 fps. Vale até Quad HD (1440p) e precisa do programa atualizado e do Windows 11 (24H2 ou mais novo). Em 4K, no site ou com esta opção desligada, usa a captura do navegador.</div></div><input type="checkbox" class="tsw" id="sNatCap"></div>
+        <div id="sGpuBox" hidden><div class="lbl">Placa de vídeo do CROCOLISO</div>
           <div class="selw"><span>🎛️</span><select id="sGpu">
             <option value="auto">Automática (recomendado): usa a embutida e deixa a principal livre pro jogo</option>
             <option value="principal">Sempre a principal</option></select></div>
@@ -1361,13 +1361,13 @@
           <div class="lbl">Intensidade da atenuação</div><input type="range" class="slider" id="sDuckAmt" min="10" max="90" step="5">
         </div>
         <div class="tog"><div><b>Som da transmissão</b><div class="tip">Manda o som do PC (jogo, vídeo, música) junto com a tela. Quem assiste também pode desligar do lado dele.</div></div><input type="checkbox" class="tsw" id="sShareAudio"></div>
-        <div class="tog"><div><b>Cortar o som do próprio Concroliso</b><div class="tip">Evita que as vozes da call voltem como eco pros amigos. Mas corta também qualquer som tocando no <b>mesmo navegador</b> do Concroliso: se o filme estiver nele e não sair som, desligue isto (e use fone). Filme em outro programa ou navegador sai normal.</div></div><input type="checkbox" class="tsw" id="sCutOwn"></div>
+        <div class="tog"><div><b>Cortar o som do próprio CROCOLISO</b><div class="tip">Evita que as vozes da call voltem como eco pros amigos. Mas corta também qualquer som tocando no <b>mesmo navegador</b> do CROCOLISO: se o filme estiver nele e não sair som, desligue isto (e use fone). Filme em outro programa ou navegador sai normal.</div></div><input type="checkbox" class="tsw" id="sCutOwn"></div>
         <div class="tip">🎬 Pra filme: compartilhe a <b>janela do player</b> (aba "Janela") — vai só o som dela, sem eco. Ou "Tela inteira" com "Compartilhar áudio do sistema" ligado.</div>
         <div class="tip">Pra 60fps firme: feche o que não usa, prefira cabo de rede e deixe o jogo/janela em primeiro plano. O selo na sua tela mostra o fps real e o motivo se cair.</div>
       </section>
       <section data-page="sons">
         <h2>Sons</h2>
-        <div class="tog"><div><b>Avisos do Windows</b><div class="tip">Mensagem direta, menção (@você), chamada e pedido de amizade aparecem no canto da tela, e o Concroliso pisca na barra de tarefas, quando você está em outra janela (jogo, navegador).</div></div><input type="checkbox" class="tsw" id="sNotif"></div>
+        <div class="tog"><div><b>Avisos do Windows</b><div class="tip">Mensagem direta, menção (@você), chamada e pedido de amizade aparecem no canto da tela, e o CROCOLISO pisca na barra de tarefas, quando você está em outra janela (jogo, navegador).</div></div><input type="checkbox" class="tsw" id="sNotif"></div>
         <div id="sndList"></div>
         <div class="lbl">Volume dos sons</div><input type="range" class="slider" id="sndVol" min="0" max="100" step="1">
       </section>
@@ -1386,29 +1386,29 @@
         <div class="tog"><div><b>Relay</b><div class="tip" id="relayInfo"></div></div><button id="btnRelay" style="white-space:nowrap;flex-shrink:0">🛰️ Configurar relay</button></div>
         <div class="tog"><div><b>Esconder meu IP</b><div class="tip">Tudo passa pelo relay: ninguém (nem amigos) vê o seu IP. Precisa de um relay configurado. A voz e a tela podem ficar um pouco mais lentas.</div></div><input type="checkbox" class="tsw" id="sHideIp"></div>
         <div class="tog"><div><b>Diagnóstico</b><div class="tip">Como está a sua conexão com cada pessoa (direto ou relay, ping, perda). Sem mensagens, nomes ou senhas: dá pra mandar pra quem for ajudar.</div></div><button id="btnDiag" style="white-space:nowrap;flex-shrink:0">📋 Copiar diagnóstico</button></div>
-        <div class="tog"><div><b>Registro</b><div class="tip">O Concroliso anota neste PC o que aconteceu e por quê: quedas de fps, conexões e erros dos últimos 7 dias. Sem mensagens, nomes nem senhas. Nada é enviado: só sai daqui se você copiar.</div></div><div style="display:flex;gap:8px;flex-shrink:0"><button id="btnRegPasta" style="white-space:nowrap" hidden>📂 Abrir pasta</button><button id="btnReg" style="white-space:nowrap">📝 Copiar registro</button></div></div>
+        <div class="tog"><div><b>Registro</b><div class="tip">O CROCOLISO anota neste PC o que aconteceu e por quê: quedas de fps, conexões e erros dos últimos 7 dias. Sem mensagens, nomes nem senhas. Nada é enviado: só sai daqui se você copiar.</div></div><div style="display:flex;gap:8px;flex-shrink:0"><button id="btnRegPasta" style="white-space:nowrap" hidden>📂 Abrir pasta</button><button id="btnReg" style="white-space:nowrap">📝 Copiar registro</button></div></div>
       </section>
     </div>
   </div>
 </div>
 <div id="updBar" hidden><span id="updText"></span><button id="updBtn" class="green"></button><button id="updLater" class="ib">✕</button></div>
-<div id="notifBar" hidden><span>O Concroliso precisa da sua permissão pra mostrar avisos do Windows (mensagem direta, menção, chamada e pedido de amizade).</span><button id="notifYes" class="green">Ativar</button><button id="notifNo" class="ib" title="Agora não">✕</button></div>
+<div id="notifBar" hidden><span>O CROCOLISO precisa da sua permissão pra mostrar avisos do Windows (mensagem direta, menção, chamada e pedido de amizade).</span><button id="notifYes" class="green">Ativar</button><button id="notifNo" class="ib" title="Agora não">✕</button></div>
 <div id="toast"></div>
 <div id="reqPop"></div><!-- v51: cartões de pedido de amizade (canto de baixo à direita) -->
 <!-- v37: aviso fixo enquanto transmite (o aviso do Edge fica escondido, então este não pode sumir) -->
 <!-- v55: chegou pelo link de convite, no site -->
 <div id="linkCard" class="modal" hidden><div class="card">
   <h2>Você recebeu um convite</h2>
-  <p>Se o navegador perguntar, clique em <b>Abrir</b>: você entra com a conta do seu programa. Se o Concroliso abriu, pode fechar esta aba.</p>
-  <button id="lkApp" class="primary">Abrir no Concroliso instalado</button>
+  <p>Se o navegador perguntar, clique em <b>Abrir</b>: você entra com a conta do seu programa. Se o CROCOLISO abriu, pode fechar esta aba.</p>
+  <button id="lkApp" class="primary">Abrir no CROCOLISO instalado</button>
   <button id="lkWeb">Não tenho o programa: entrar pelo navegador</button>
-  <p id="lkTip" hidden>Não abriu? Feche e abra o seu Concroliso uma vez, pra ele atualizar, e clique de novo. Se não tem o programa, entre pelo navegador ou <a href="concorde-setup.exe">baixe aqui</a>.</p>
+  <p id="lkTip" hidden>Não abriu? Feche e abra o seu CROCOLISO uma vez, pra ele atualizar, e clique de novo. Se não tem o programa, entre pelo navegador ou <a href="concorde-setup.exe">baixe aqui</a>.</p>
 </div></div>
 <div id="liveBadge" hidden><span class="lbDot"></span><span id="lbText">Você está ao vivo</span><button id="lbStop">Parar</button></div>
 
 <script>
 // aumente a cada atualização: os .exe dos amigos baixam sozinhos quando o número sobe
-const APP_VERSION = 57; // v55: live cravada em 60 fps, aviso "Live sem som", link de convite que abre o programa instalado e registro no PC (launcher 25). v54: live estável: sem o corte de fps do navegador (o "PC pesado" a 15 fps), quadros direto do programa, app na placa embutida, imagem parada, e as correções da auditoria de 23/12/2026 (launcher 24)
+const APP_VERSION = 58; // v55: live cravada em 60 fps, aviso "Live sem som", link de convite que abre o programa instalado e registro no PC (launcher 25). v54: live estável: sem o corte de fps do navegador (o "PC pesado" a 15 fps), quadros direto do programa, app na placa embutida, imagem parada, e as correções da auditoria de 23/12/2026 (launcher 24)
 const $ = id => document.getElementById(id);
 // v52: os últimos erros do app ficam guardados SÓ na memória (no máximo 20) e saem no "Copiar diagnóstico". Antes um erro no
 // meio de uma função sumia sem rastro, e ninguém sabia por que algo não funcionou no PC de um amigo. Sem mensagens nem nomes.
@@ -1619,10 +1619,10 @@ var saveRev = 1, bkRev = 0, bkAt = 0, nvRev = 0, nvAt = 0; // v54: número da ú
 function save(k, v) {
   try { localStorage.setItem(KEY + '-' + k, JSON.stringify(v)); }
   catch (e) {
-    // v52 (C9): antes o erro era engolido: com o espaço do Concroliso cheio, mensagens, amigos e chaves deixavam de ser
+    // v52 (C9): antes o erro era engolido: com o espaço do CROCOLISO cheio, mensagens, amigos e chaves deixavam de ser
     // gravados sem ninguém saber (e sumiam ao fechar). Agora avisa uma vez e conta no "Copiar diagnóstico".
     saveFails = (saveFails || 0) + 1; logErr('gravar ' + k, e);
-    if (!saveWarned) { saveWarned = true; setTimeout(() => toast('⚠️ Não consegui gravar no PC (o espaço do Concroliso pode estar cheio). O que mudou agora pode sumir ao fechar. Em Configurações, clique em "Copiar diagnóstico" e mande pro líder.', 10000), 0); }
+    if (!saveWarned) { saveWarned = true; setTimeout(() => toast('⚠️ Não consegui gravar no PC (o espaço do CROCOLISO pode estar cheio). O que mudou agora pode sumir ao fechar. Em Configurações, clique em "Copiar diagnóstico" e mande pro líder.', 10000), 0); }
   }
   saveRev++; // v54: tem novidade pra cópia da conta
   if (k === 'me' || k === 'friends' || k === 'userPrefs') scheduleVault(); // a cópia com senha acompanha
@@ -1787,7 +1787,7 @@ $('btnStart').onclick = async () => {
     if (cleanName(n) !== sm.name) { sm.name = cleanName(n); saved[KEY + '-me'] = JSON.stringify(sm); }
     if (!saved[KEY + '-vkey']) saved[KEY + '-vkey'] = JSON.stringify(await makeVKey(pass));
     if (applyBackup(saved)) { toast(`Bem-vindo de volta, ${sm.name}!`); return setTimeout(() => location.reload(), 500); }
-    return toast('Não consegui gravar. Feche e abra o Concroliso de novo.');
+    return toast('Não consegui gravar. Feche e abra o CROCOLISO de novo.');
   }
   if ((await savedAccounts()).some(x => x.me.user === u)) { toast(`A conta @${u} já está salva aqui. Entre com a senha.`); return showLogin(u); }
   // já existe alguém com esse usuário online: pode ser a própria conta, então sugere entrar
@@ -1824,8 +1824,8 @@ $('btnLogin').onclick = async () => {
   try {
     const r = await loginWithPassword(u, pass, cleanUser($('loginFriend').value));
     if (r === 'ok') { toast('Conta encontrada! Entrando...'); return setTimeout(() => location.reload(), 600); }
-    toast(r === 'senha' ? 'Senha errada.' : r === 'grava' ? 'Não consegui gravar. Feche e abra o Concroliso de novo.'
-      : 'Não achei sua conta agora. Peça pra um amigo abrir o Concroliso e coloque o usuário dele no último campo.');
+    toast(r === 'senha' ? 'Senha errada.' : r === 'grava' ? 'Não consegui gravar. Feche e abra o CROCOLISO de novo.'
+      : 'Não achei sua conta agora. Peça pra um amigo abrir o CROCOLISO e coloque o usuário dele no último campo.');
   } finally { btn.disabled = false; btn.textContent = 'Entrar'; }
 };
 
@@ -1861,7 +1861,7 @@ function entraPeloLink(inv, ik) {
     // já existe conexão com quem convidou (ele me tirou da lista, ou eu já tinha pedido): a chave vai por ela, na hora
     const manda = liga => { const o = online.get(inv); if (o?.theyAdded) return; if (o?.conn?.open) o.conn.send(fhelloMsg(inv, o.conn)); else if (liga) { attempts.delete(inv); backoff.delete(inv); pollFriends(); } };
     manda(!novo); setTimeout(() => manda(true), 6000);
-    toast(INV_RE.test(ik) ? 'Convite aceito! Você entra assim que quem te convidou estiver com o Concroliso aberto.' : 'Convite aceito! Pedido de amizade enviado pra quem te convidou.', 6000);
+    toast(INV_RE.test(ik) ? 'Convite aceito! Você entra assim que quem te convidou estiver com o CROCOLISO aberto.' : 'Convite aceito! Pedido de amizade enviado pra quem te convidou.', 6000);
   }, peer?.open ? 200 : 3000);
 }
 // ---------- v55: link de convite que abre o programa instalado ----------
@@ -1890,9 +1890,9 @@ function cartaoLink() {
 
 // ---------- convidar para o servidor ----------
 // v53: o link de convite leva uma chave secreta (&k=...). Quem abre o link manda o pedido de amizade com essa chave, e o
-// Concroliso de quem convidou aceita sozinho, sem cartão nem clique (igual o convite do Discord). Sem a chave (link antigo,
+// CROCOLISO de quem convidou aceita sozinho, sem cartão nem clique (igual o convite do Discord). Sem a chave (link antigo,
 // pedido pelo @usuário) continua o pedido normal. "Trocar o link" sorteia outra chave: os links antigos voltam a ser pedido
-// normal. Bloqueados nunca entram. Concroliso antigo de quem convidou ignora a chave: vira pedido normal, como antes.
+// normal. Bloqueados nunca entram. CROCOLISO antigo de quem convidou ignora a chave: vira pedido normal, como antes.
 const INV_RE = /^[A-Z2-9]{16}$/;
 function myInvKey() {
   let k = load('invkey', null);
@@ -1912,13 +1912,13 @@ async function openInvite() {
   if (siteUrl) {
     // com relay configurado, o link leva junto (assim conecta até quem usa VPN ou 4G)
     const link = `${siteUrl}?convite=${profile.code}&k=${myInvKey()}` + (relayCfg ? '#relay=' + relayToLink(relayCfg) : ''); // v53: &k = entra direto
-    const text = `Entra no ${channels.server?.name || 'servidor'} no Concroliso!\n` +
+    const text = `Entra no ${channels.server?.name || 'servidor'} no CROCOLISO!\n` +
       `Pelo navegador: ${link}\nOu instale o programa: ${siteUrl}concorde-setup.exe e me adicione: @${profile.user}`;
     box.append(el('div', 'lbl', 'Envie um link de convite para um amigo'));
     const row = el('div', 'invRow'); const inp = document.createElement('input'); inp.value = link; inp.readOnly = true;
     const b = el('button', 'primary', 'Copiar'); b.onclick = () => { copy(link); b.textContent = 'Copiado'; b.classList.replace('primary', 'green'); };
     row.append(inp, b); box.appendChild(row);
-    box.appendChild(el('div', 'tip', 'Quem abrir o link entra direto no servidor, sem você precisar aceitar: no programa, se tiver instalado, ou no navegador. Precisa do seu Concroliso aberto: se estiver fechado, a pessoa entra quando você abrir. O link não expira; só passe pra quem você quer no servidor.'));
+    box.appendChild(el('div', 'tip', 'Quem abrir o link entra direto no servidor, sem você precisar aceitar: no programa, se tiver instalado, ou no navegador. Precisa do seu CROCOLISO aberto: se estiver fechado, a pessoa entra quando você abrir. O link não expira; só passe pra quem você quer no servidor.'));
     const all = el('button', '', '📋 Copiar convite completo (link + programa)'); all.onclick = () => copy(text); all.style.marginTop = '12px';
     // v53: link vazou? sorteia outra chave e os links antigos param de entrar direto
     const rot = el('button', '', '🔄 Trocar o link (o antigo para de entrar direto)'); rot.style.marginTop = '8px';
@@ -1929,7 +1929,7 @@ async function openInvite() {
     const row = el('div', 'invRow'); const inp = document.createElement('input'); inp.value = '@' + profile.user; inp.readOnly = true;
     const b = el('button', 'primary', 'Copiar'); b.onclick = () => copy('@' + profile.user);
     row.append(inp, b); box.appendChild(row);
-    box.appendChild(el('div', 'tip', `O link de convite aparece aqui quando o site do Concroliso (GitHub) estiver no ar. Por enquanto: mande o instalador e peça pra ele te adicionar por @${profile.user} (ou pelo código ${profile.code}).`));
+    box.appendChild(el('div', 'tip', `O link de convite aparece aqui quando o site do CROCOLISO (GitHub) estiver no ar. Por enquanto: mande o instalador e peça pra ele te adicionar por @${profile.user} (ou pelo código ${profile.code}).`));
   }
   $('inviteModal').hidden = false;
 }
@@ -2103,7 +2103,7 @@ async function friendInNow(code, conn, m) {
     // app antigo (sem chave): só aceita de quem ainda nunca mostrou chave
     if (pinOf(code)) {
       conn._idBad = true;
-      return idWarn(code, `⚠️ ${cleanName(m.name) || friendName(code)} apareceu com um Concroliso antigo, sem a identidade dele. Pode ser alguém se passando por ele: nada foi enviado. Se for ele mesmo, peça pra atualizar.`);
+      return idWarn(code, `⚠️ ${cleanName(m.name) || friendName(code)} apareceu com um CROCOLISO antigo, sem a identidade dele. Pode ser alguém se passando por ele: nada foi enviado. Se for ele mesmo, peça pra atualizar.`);
     }
     conn._legacy = true;
     return onFriendData(code, conn, m);
@@ -2305,7 +2305,7 @@ $('meInfo').onclick = () => openProfile(profile.code);
 $('meInfo').oncontextmenu = e => memberMenu(profile.code, e);
 
 // ---------- amigos ----------
-// amigo offline: tenta de novo cada vez mais devagar (9 s, 18 s, 36 s... até 90 s). Quando ele abre o Concroliso,
+// amigo offline: tenta de novo cada vez mais devagar (9 s, 18 s, 36 s... até 90 s). Quando ele abre o CROCOLISO,
 // é o app dele que liga pra cá na hora, então ninguém demora pra aparecer.
 const backoff = new Map(); // code -> espera até a próxima tentativa
 function pollFriends() {
@@ -2501,7 +2501,7 @@ function addFriend(code, name, user) {
     req.conn.send(syncMsg(code));
     toast(`Você e ${req.name} agora são amigos!`);
   } else {
-    toast('Pedido enviado! Seu amigo precisa estar com o Concroliso aberto pra aceitar.');
+    toast('Pedido enviado! Seu amigo precisa estar com o CROCOLISO aberto pra aceitar.');
     attempts.delete(code); backoff.delete(code); pollFriends();
   }
   renderFriends();
@@ -2521,7 +2521,7 @@ $('btnAdd').onclick = async () => {
   const r = await findUser(u);
   if (r) return addFriend(r.code, r.name, r.user);
   if (/^[a-z0-9]{6}$/i.test(v)) return addFriend(v); // era um código digitado em minúsculo
-  toast(`Não achei @${u}. Confere o nome e se a pessoa está com o Concroliso aberto.`);
+  toast(`Não achei @${u}. Confere o nome e se a pessoa está com o CROCOLISO aberto.`);
 };
 $('addCode').addEventListener('keydown', e => { if (e.key === 'Enter') $('btnAdd').click(); });
 
@@ -2530,11 +2530,11 @@ $('addCode').addEventListener('keydown', e => { if (e.key === 'Enter') $('btnAdd
 // - um cartão no canto de baixo à direita com Aceitar e Recusar, que fica até você responder ou fechar no ✕
 //   (fechar não recusa: o pedido continua em Amigos › Pendente);
 // - o som "Pedido de amizade" (dá pra desligar em Configurações › Sons);
-// - o aviso do Windows e o Concroliso piscando na barra de tarefas, se ele estiver atrás de outra janela (jogo, navegador);
+// - o aviso do Windows e o CROCOLISO piscando na barra de tarefas, se ele estiver atrás de outra janela (jogo, navegador);
 // - o número vermelho na aba "Pendente" (além do que já aparecia em "Amigos" e no ícone de cima).
-// Cada pessoa avisa uma vez por vez que o Concroliso abre: a conexão com quem pediu pode cair e voltar sozinha, e sem
+// Cada pessoa avisa uma vez por vez que o CROCOLISO abre: a conexão com quem pediu pode cair e voltar sozinha, e sem
 // isso o mesmo pedido tocaria de novo a cada volta. Nada disso muda o que vai pros outros PCs.
-const reqNoticed = new Set(); // quem já avisou desde que o Concroliso abriu
+const reqNoticed = new Set(); // quem já avisou desde que o CROCOLISO abriu
 const reqPopShow = new Set(); // quem tem cartão no canto (some quando você aceita, recusa ou fecha no ✕)
 function reqArrived(code) {
   if (reqNoticed.has(code)) return;
@@ -2705,7 +2705,7 @@ function renderFriends() {
     on.appendChild(el('div', 'sec', `${g.title} — ${g.list.length}`));
     g.list.sort(byName).forEach(x => on.appendChild(personRow(x)));
   }
-  if (!friends.length && people.length === 1) on.appendChild(el('div', 'hint', 'Nenhum amigo ainda. Clique no Concroliso (canto de cima à esquerda) › Amigos › Adicionar amigo e digite o @usuário de um amigo.'));
+  if (!friends.length && people.length === 1) on.appendChild(el('div', 'hint', 'Nenhum amigo ainda. Clique no CROCOLISO (canto de cima à esquerda) › Amigos › Adicionar amigo e digite o @usuário de um amigo.'));
   offline.sort(byName).forEach(x => off.appendChild(personRow(x)));
   $('offTitle').textContent = `Offline — ${offline.length}`;
   $('offTitle').hidden = !offline.length;
@@ -3826,7 +3826,7 @@ async function pickGames(field) {
       let items = [];
       try { const r = await fetch('/api/games?q=' + encodeURIComponent(q), { headers: { 'X-TelaCall': '1' } }); if (r.ok) items = (await r.json()).items || []; } catch {}
       if (!items.length && /^\d+$/.test(q)) items = [{ id: +q, name: 'Jogo ' + q }];
-      if (!items.length) { res.appendChild(el('div', 'hint', (await isExeP) ? 'Nada encontrado.' : 'A busca de jogos funciona no Concroliso instalado. Pelo site, digite o número do jogo na Steam.')); return; }
+      if (!items.length) { res.appendChild(el('div', 'hint', (await isExeP) ? 'Nada encontrado.' : 'A busca de jogos funciona no CROCOLISO instalado. Pelo site, digite o número do jogo na Steam.')); return; }
       for (const it of items.slice(0, 10)) {
         const row = el('div', 'apRow');
         const img = document.createElement('img'); img.src = it.tiny_image || gameHeader(it.id); img.className = 'gSmall'; img.alt = '';
@@ -4234,7 +4234,7 @@ const delFile = id => { const u = fileUrls.get(id); if (u) { URL.revokeObjectURL
 const fileUrls = new Map();     // fileId -> blob: URL
 const pendingFiles = new Map(); // fileId -> { msg, from, asked }
 // v52 (C7): o tipo do arquivo vem de quem mandou. Foto, vídeo e áudio continuam abrindo no app; o resto (inclusive SVG, que
-// pode ter script) fica como "só baixar". Antes um .html aberto com "Abrir em nova guia" rodaria DENTRO do Concroliso, com
+// pode ter script) fica como "só baixar". Antes um .html aberto com "Abrir em nova guia" rodaria DENTRO do CROCOLISO, com
 // acesso à conta e à chave.
 const safeType = t => /^(image\/(png|jpe?g|gif|webp|bmp|avif|x-icon)|video\/[\w.+-]+|audio\/[\w.+-]+)$/i.test(String(t || '').split(';')[0].trim()); // v52: sem os parâmetros (";codecs=opus")
 async function fileUrl(id) {
@@ -5111,7 +5111,7 @@ function onNewMsg(m) {
   msgNotify(m); // v46 (D2)
   renderTextChans();
 }
-// v46 (D2): aviso do Windows pra mensagem direta ou menção, só com o Concroliso atrás de outra janela. Mensagem velha
+// v46 (D2): aviso do Windows pra mensagem direta ou menção, só com o CROCOLISO atrás de outra janela. Mensagem velha
 // que chega na sincronização (amigo que acabou de ficar online) não avisa.
 function msgNotify(m) {
   if (m.from === profile.code || document.hasFocus() || Date.now() - m.ts > 120000 || m.ts <= (lastRead[m.ch] || 0)) return;
@@ -5223,7 +5223,7 @@ let ringNote = null; // v46 (D2): o aviso do Windows da chamada (some junto quan
 function stopRinging() {
   clearInterval(ringTimer); clearTimeout(ringTimeout);
   try { ringNote?.close(); } catch {} ringNote = null;
-  ringing = null; $('ring').hidden = true; document.title = 'Concroliso';
+  ringing = null; $('ring').hidden = true; document.title = 'CROCOLISO';
 }
 function ringTone() {
   try {
@@ -5994,7 +5994,7 @@ async function autostart(on) {
 $('optAuto').onchange = async () => {
   const st = await autostart($('optAuto').checked);
   $('optAuto').checked = !!st;
-  toast(st ? '✅ O Concroliso vai abrir junto com o Windows' : 'O Concroliso não vai mais abrir sozinho');
+  toast(st ? '✅ O CROCOLISO vai abrir junto com o Windows' : 'O CROCOLISO não vai mais abrir sozinho');
 };
 async function askAutostartOnce() {
   if (load('askedAuto', false)) return;
@@ -6002,9 +6002,9 @@ async function askAutostartOnce() {
   if (st === null) return; // é o site, não o app
   save('askedAuto', true);
   if (st) return;
-  askCard('autostart', { titulo: 'Abrir o Concroliso junto com o Windows?', sim: 'Sim, abrir', nao: 'Agora não', // v54: cartão (ver askCard)
+  askCard('autostart', { titulo: 'Abrir o CROCOLISO junto com o Windows?', sim: 'Sim, abrir', nao: 'Agora não', // v54: cartão (ver askCard)
     texto: 'Ele abre minimizado: você fica sempre online, recebe as mensagens do #chat-geral e ajuda a passar as mensagens pros amigos. Dá pra mudar depois na engrenagem ⚙️.',
-    aoSim: async () => toast((await autostart(true)) ? '✅ O Concroliso vai abrir junto com o Windows' : 'Não consegui ativar.') });
+    aoSim: async () => toast((await autostart(true)) ? '✅ O CROCOLISO vai abrir junto com o Windows' : 'Não consegui ativar.') });
 }
 
 // ---------- atualização ----------
@@ -6035,7 +6035,7 @@ $('btnCheckUpd').onclick = async () => {
   const res = await checkUpdate(true);
   b.disabled = false; b.textContent = '🔄 Buscar atualização';
   if (res === 'app') { if (room) toast('🎉 Tem versão nova! Clique em "Atualizar agora" quando sair da call.'); else location.reload(); }
-  else if (res === 'exe') toast('🎉 Atualização baixada! Feche e abra o Concroliso pra terminar.');
+  else if (res === 'exe') toast('🎉 Atualização baixada! Feche e abra o CROCOLISO pra terminar.');
   else if (res === 'none') toast(`✅ Você já está na versão mais nova (${APP_VERSION}).`);
   else toast('Não consegui buscar agora. Confira a internet e tente de novo.');
 };
@@ -6046,7 +6046,7 @@ $('btnReconnect').onclick = () => { toast('Reconectando...'); setTimeout(restart
 const relayHost = c => c.u[0].replace(/^turns?:/, '').replace(/\?.*$/, '');
 function relayStatus() {
   if (relayCfg) return `✅ Ligado: ${relayHost(relayCfg)}` + (relayCfg.by === OWNER ? ' (do líder do servidor, vale pra todos)' : ' (só neste aparelho)');
-  if (turnSite.length) return '✅ Ligado pelo site do Concroliso';
+  if (turnSite.length) return '✅ Ligado pelo site do CROCOLISO';
   return '⚪ Desligado: quem usa VPN, 4G ou internet que bloqueia pode não conseguir conectar';
 }
 // testa de verdade: pede um endereço ao relay (com usuário e senha errados ele recusa na hora)
@@ -6113,7 +6113,7 @@ const S_WORDS = { conta: 'conta usuario nome codigo', perfil: 'perfil foto fundo
                   transmissao: 'transmissao tela qualidade fps 60 som resolucao fixa', sons: 'sons barulho entrar sair mensagem', sistema: 'sistema windows iniciar versao atualizacao' };
 async function openSettings(page = 'voz') {
   fetch('/api/update', { headers: { 'X-TelaCall': '1' }, cache: 'no-store' }).then(r => r.ok ? r.json() : null).catch(() => null).then(i => {
-    $('verInfo').textContent = `Concroliso · versão ${APP_VERSION}`;
+    $('verInfo').textContent = `CROCOLISO · versão ${APP_VERSION}`;
     $('sysInfo').textContent = `Versão ${APP_VERSION}. ` + (i ? (i.enabled ? 'Atualiza sozinho toda vez que abre.' : 'Atualização automática ainda não configurada.') : 'Você está usando pelo site: sempre abre a versão mais nova.');
   });
   $('netInfo').textContent = `${peer?.open ? '🟢 Servidor de conexão ok' : '🟠 Servidor de conexão: reconectando'} · ${pcLive} conexões abertas · ` +
@@ -6167,7 +6167,7 @@ function paintSettings() {
     load('vkey', null) ? 'Trocar' : 'Criar senha', () => openPassModal());
   row('Trocar de conta', 'Sai desta conta pra entrar com outra ou criar uma nova. Esta fica salva (PC e OneDrive).', 'Sair', () => $('btnLogout').click());
   row('Cópia da conta', 'Salva um arquivo com sua conta (amigos, mensagens, cargos). Use antes de formatar ou pra levar pra outro PC.', 'Exportar', exportAccount);
-  isExeP.then(exe => { if (exe && !perfil) row('Recuperar cópia antiga', 'Sumiram amigos ou mensagens? Volte para uma cópia de antes (o Concroliso guarda uma por dia e as das últimas 6 horas).', 'Ver cópias', openHistory); });
+  isExeP.then(exe => { if (exe && !perfil) row('Recuperar cópia antiga', 'Sumiram amigos ou mensagens? Volte para uma cópia de antes (o CROCOLISO guarda uma por dia e as das últimas 6 horas).', 'Ver cópias', openHistory); });
 }
 // v40: lista as cópias antigas da conta guardadas pelo Concorde.exe (launcher 16) e volta para uma delas.
 // A conta de agora fica guardada antes (o .exe mantém as últimas), então dá pra desfazer.
@@ -6177,7 +6177,7 @@ async function openHistory() {
     const r = await fetch('/api/historico', { headers: { 'X-TelaCall': '1' }, cache: 'no-store' });
     list = r.ok ? await r.json() : null;
   } catch {}
-  if (!Array.isArray(list)) return toast('Atualize o Concroliso (Configurações › Sistema › Buscar atualização) para usar isso.', 5000);
+  if (!Array.isArray(list)) return toast('Atualize o CROCOLISO (Configurações › Sistema › Buscar atualização) para usar isso.', 5000);
   list.sort((a, b) => b.t - a.t);
   const wrap = el('div', 'modal'); wrap.id = 'histPick';
   const card = el('div', 'card');
@@ -6214,7 +6214,7 @@ async function restoreHistory(h, close) {
   try { if (room) leaveCall(); } catch {}
   await backupAccount(false, true, 'guardar'); // guarda a de agora em guardadas\ (aparece nesta lista)
   for (const k of Object.keys(localStorage)) if (k.startsWith(KEY + '-') && !k.slice(KEY.length + 1).includes('-')) localStorage.removeItem(k);
-  if (!applyBackup(data)) return toast('Não deu para gravar. Feche e abra o Concroliso e tente de novo.', 6000);
+  if (!applyBackup(data)) return toast('Não deu para gravar. Feche e abra o CROCOLISO e tente de novo.', 6000);
   await backupAccount(false, true, 'restaurou').catch(() => {}); // escolhida de propósito: grava mesmo sendo menor
   location.reload();
 }
@@ -6281,10 +6281,10 @@ $('sLivePrev').onchange = () => { settings.livePreview = $('sLivePrev').checked;
 $('sPrevOut').onchange = () => { settings.prevOut = $('sPrevOut').checked; save('settings', settings); };
 // v45 (L4): liga/desliga os degraus pelo número de pessoas assistindo (vale na hora)
 $('sLiveAuto').onchange = () => { settings.liveAuto = $('sLiveAuto').checked; save('settings', settings); retier(); };
-$('sGpu').onchange = async () => { await gpuApi('modo=' + $('sGpu').value); toast('🎛️ Pronto: vale na próxima vez que você abrir o Concroliso (feche e abra de novo).', 6000); }; // v54
+$('sGpu').onchange = async () => { await gpuApi('modo=' + $('sGpu').value); toast('🎛️ Pronto: vale na próxima vez que você abrir o CROCOLISO (feche e abra de novo).', 6000); }; // v54
 $('sNatCap').onchange = () => { settings.natCap = $('sNatCap').checked; save('settings', settings); }; // v49: vale na próxima live
 // ---------- v46 (D2): avisos do Windows e piscar na barra de tarefas ----------
-// Mensagem direta, menção e chamada viram um aviso no canto da tela (igual o Discord) quando o Concroliso está atrás
+// Mensagem direta, menção e chamada viram um aviso no canto da tela (igual o Discord) quando o CROCOLISO está atrás
 // de outra janela (jogo, navegador). O botão dele na barra de tarefas pisca junto: isso precisa do launcher 20, porque
 // a página sozinha não consegue piscar a barra (no navegador comum fica só o aviso). O som continua sendo o do app.
 const notifOk = () => settings.notif !== false && 'Notification' in window && Notification.permission === 'granted';
@@ -6397,7 +6397,7 @@ function myLiveDiag(ticks) {
   const tipo = { monitor: 'tela inteira', window: 'janela', browser: 'aba' }[st.displaySurface] || st.displaySurface || '?';
   const prio = launcherV >= 19 ? (beatOkAt && Date.now() - beatOkAt < 25000 ? 'ligada' : 'NÃO confirmada') : launcherV ? 'launcher antigo (sem prioridade)' : 'aberto no navegador (sem prioridade)';
   return `Minha live: ${qName($('quality').value)} (valendo ${effKey()}) · modo ${livePrio()} · ${screenKind === 'cam' ? 'câmera' : tipo}` +
-    ` · capturado pelo ${tr?._nat ? `Concroliso (programa ${launcherV})` : 'navegador'}` + // v49
+    ` · capturado pelo ${tr?._nat ? `CROCOLISO (programa ${launcherV})` : 'navegador'}` + // v49
     (tr?._nat ? ` (quadros ${tr._nat.n}, repetidos ${tr._nat.rep}, pulados ${tr._nat.skip}, com a live ocupada ${tr._nat.skipBusy}, folga ${tr._nat.folga} ms, ritmo: ${tr._nat.modo}, conexão ${tr._nat.via})` : '') + // v54
     (tr?._metro ? ` (metrônomo: novos ${tr._metro.n}, repetidos ${tr._metro.rep}, pulados ${tr._metro.skip}, folga ${tr._metro.folga} ms)` : '') + // v55
     ` · captura ${st.width || '?'}x${st.height || '?'} pedida a ${Math.round(st.frameRate || 0)}, entregando ${Math.round(trackFps(tr))}fps` +
@@ -6427,7 +6427,7 @@ setInterval(() => { if (room && members.size) callDiag().then(rs => { // v55: s�
 $('btnDiag').onclick = async () => {
   const b = $('btnDiag'); b.disabled = true; b.textContent = 'Medindo...';
   try {
-    // v48: nos 2 s de espera conta quantas vezes um relógio de 100 ms consegue rodar (20 = página folgada; bem menos = PC sufocando o Concroliso)
+    // v48: nos 2 s de espera conta quantas vezes um relógio de 100 ms consegue rodar (20 = página folgada; bem menos = PC sufocando o CROCOLISO)
     let ticks = 0; const tk = setInterval(() => ticks++, 100);
     trackFps(screen?.getVideoTracks()[0]); // v48: primeira medida da captura; a segunda sai na linha "Minha live", 2 s depois
     await callDiag(); await new Promise(r => setTimeout(r, 2000)); // duas medidas pra ter o bitrate
@@ -6436,7 +6436,7 @@ $('btnDiag').onclick = async () => {
     let upd = null; try { upd = await (await fetch('/api/update', { headers: { 'X-TelaCall': '1' }, cache: 'no-store' })).json(); } catch {}
     const fr = [...online.entries()].map(([c, o]) => `${c}:${o.conn?._idOk ? 'verificado' : o.conn?._legacy ? 'app-antigo' : '?'}`);
     const lines = [
-      `Concroliso v${APP_VERSION}${upd ? ' / exe ' + upd.launcher : ' / navegador'} — ${new Date().toLocaleString('pt-BR')}`,
+      `CROCOLISO v${APP_VERSION}${upd ? ' / exe ' + upd.launcher : ' / navegador'} — ${new Date().toLocaleString('pt-BR')}`,
       `Eu: ${profile.code} · PeerJS: ${peer?.open ? 'conectado' : peer?.disconnected ? 'desconectado' : 'conectando'} · relay: ${turnOn ? 'sim' : 'não'} · IP escondido: ${applyHideIp() ? 'sim' : 'não'}`,
       `Navegador: ${navigator.userAgent.match(/(Edg|Chrome|Firefox)\/[\d.]+/)?.[0] || '?'} · online: ${navigator.onLine}`,
       `Amigos online (${online.size}): ${fr.join(' ') || 'nenhum'}`,
@@ -6782,8 +6782,8 @@ function gpuPaint() {
   const g = gpuInfo; $('sGpuBox').hidden = !g?.duas; if (!g?.duas) return;
   const ruim = g.prova === 'ruim';
   $('sGpu').value = g.modo === 'principal' || ruim ? 'principal' : 'auto';
-  $('sGpuTip').textContent = `Este PC tem duas placas: ${g.embutida} (embutida no processador) e ${g.principal}. Pela embutida, a live não disputa a placa com o jogo: sai mais lisa e com menos atraso. Agora o Concroliso está na ${naEmbutida() ? 'embutida' : 'principal'}. A troca vale na próxima vez que você abrir.`
-    + (ruim && g.modo !== 'principal' ? ` ⚠️ O Concroliso voltou pra principal sozinho: ${g.motivo}. Escolha "Automática" pra tentar de novo.` : '');
+  $('sGpuTip').textContent = `Este PC tem duas placas: ${g.embutida} (embutida no processador) e ${g.principal}. Pela embutida, a live não disputa a placa com o jogo: sai mais lisa e com menos atraso. Agora o CROCOLISO está na ${naEmbutida() ? 'embutida' : 'principal'}. A troca vale na próxima vez que você abrir.`
+    + (ruim && g.modo !== 'principal' ? ` ⚠️ O CROCOLISO voltou pra principal sozinho: ${g.motivo}. Escolha "Automática" pra tentar de novo.` : '');
 }
 // v55: o registro começa a gravar quando se sabe com que programa a página está falando
 isExeP.then(async exe => {
@@ -6806,7 +6806,7 @@ function gpuVigia(outs) {
   if (gpuRuimN < 15) return;
   gpuRuimN = 0;
   gpuApi('prova=ruim&motivo=' + encodeURIComponent(isHwEnc(ruim[1]) ? 'ela não deu conta de uma live (' + Math.round(ruim[0]._encMs) + ' ms por quadro)' : 'ela não tem codificador de vídeo que sirva pra live'));
-  toast('🎛️ A placa embutida deste PC não deu conta da live. Na próxima vez que você abrir, o Concroliso volta a usar a principal.', 9000);
+  toast('🎛️ A placa embutida deste PC não deu conta da live. Na próxima vez que você abrir, o CROCOLISO volta a usar a principal.', 9000);
 }
 // chamado a cada 2 s com o que está saindo pra cada pessoa: outs = [pessoa, medida do navegador, kbps saindo, internet medida (bps)]
 function liveControl(outs, now) {
@@ -6861,7 +6861,7 @@ function liveBeat(tick) {
 }
 setInterval(() => liveBeat(true), 10000);
 // (L5) com a live da tela no ar (ou com a janela escondida) os enfeites animados ficam parados: ver "body.calm" no CSS
-// v54: também enquanto assisto a live de alguém e quando estou em outro programa (jogo numa tela, Concroliso na outra)
+// v54: também enquanto assisto a live de alguém e quando estou em outro programa (jogo numa tela, CROCOLISO na outra)
 const calmNow = () => document.hidden || !document.hasFocus() || (!!screen && screenKind === 'screen') || [...members.values()].some(m => m.screenIn && m.screenKind !== 'cam');
 function calmUi() { document.body.classList.toggle('calm', calmNow()); }
 document.addEventListener('visibilitychange', calmUi); window.addEventListener('blur', calmUi); window.addEventListener('focus', calmUi);
@@ -7157,7 +7157,7 @@ async function startShareNow() {
   if (!apps) return beginShare('system'); // site ou Windows antigo: som do sistema, como antes
   const choice = await pickAudioApp(apps);
   if (choice === undefined) return toast('Compartilhamento cancelado.');
-  // v49: até Full HD, com o programa 21 e o Windows novo, a tela/janela é escolhida aqui e capturada pelo Concroliso (60 fps)
+  // v49: até Full HD, com o programa 21 e o Windows novo, a tela/janela é escolhida aqui e capturada pelo CROCOLISO (60 fps)
   // v50: até Quad HD
   if (curQ().h <= 1440) { // v50: Quad HD também (fila no programa 22 + recebimento em worker); 4K continua pelo navegador
     const srcs = await natSources();
@@ -7189,7 +7189,7 @@ function pickVideoSource(srcs) {
     const wrap = el('div', 'modal'); wrap.id = 'srcPick';
     const card = el('div', 'card');
     card.append(el('h2', '', '🖥️ O que você quer transmitir?'),
-      el('p', '', 'Escolha a janela do jogo ou do filme, ou uma tela inteira. O Concroliso captura sozinho, a até 60 fps.'));
+      el('p', '', 'Escolha a janela do jogo ou do filme, ou uma tela inteira. O CROCOLISO captura sozinho, a até 60 fps.'));
     const find = document.createElement('input'); find.placeholder = 'Buscar janela...';
     const list = el('div', 'apList');
     const done = v => { wrap.remove(); resolve(v); };
@@ -7321,7 +7321,7 @@ onmessage = e => {
   } else if (m.send && ws && ws.readyState === 1) { try { setFps(JSON.parse(m.send).fps); } catch {} ws.send(m.send); }
   else if (m.close) { parou = true; ws?.close(); }
 };`;
-// v55: o mesmo metrônomo pra captura do NAVEGADOR (site, Windows 10 ou captura do Concroliso desligada), que acompanha a tela: 48 fps num
+// v55: o mesmo metrônomo pra captura do NAVEGADOR (site, Windows 10 ou captura do CROCOLISO desligada), que acompanha a tela: 48 fps num
 // monitor de 144 Hz, 1 com a imagem parada. Cada quadro é copiado e ganha a hora da vez dele. Não deu (navegador antigo): devolve null e a live
 // segue como era.
 const METRO_WORKER = `let per = 1e6 / 60, last = -1, ritmo = null, base = null;
@@ -7433,14 +7433,14 @@ async function beginShare(audioSrc, natSrc) {
   let nat = null;
   if (natSrc) {
     try { nat = await nativeStream(natSrc, q); }
-    catch (e) { logErr('captura do Concroliso', e); toast(`A captura do Concroliso não deu (${e.message}). Usando a do navegador.`, 6000); }
+    catch (e) { logErr('captura do CROCOLISO', e); toast(`A captura do CROCOLISO não deu (${e.message}). Usando a do navegador.`, 6000); }
   }
   try {
     const got = nat || await navigator.mediaDevices.getDisplayMedia({
       video: { width: { ideal: q.w }, height: { ideal: q.h }, frameRate: capRate(q) },
       // som do PC cru (sem filtros de voz), em estéreo, e sem as vozes da própria call (evita eco)
       // restrictOwnAudio tira as vozes da call do som (sem eco), mas no Windows corta TODO o som do
-      // navegador do Concroliso: filme tocando nesse mesmo navegador fica mudo. Dá pra desligar nas configurações.
+      // navegador do CROCOLISO: filme tocando nesse mesmo navegador fica mudo. Dá pra desligar nas configurações.
       audio: sysAudio ? { echoCancellation: false, noiseSuppression: false, autoGainControl: false,
                channelCount: 2, sampleRate: 48000, suppressLocalAudioPlayback: false, restrictOwnAudio: settings.cutOwn } : false,
       systemAudio: sysAudio ? 'include' : 'exclude',
@@ -7455,7 +7455,7 @@ async function beginShare(audioSrc, natSrc) {
     if (old && screen === old) stopShare(); // estava com a câmera ligada: troca pela tela
     screen = vai;
   } catch { toast('Compartilhamento cancelado.'); return; }
-  regLive.t0 = Date.now(); regLive.at = 0; reg('live', `começou: ${qName($('quality').value)}, modo ${liveMode()}, ${{ monitor: 'tela inteira', window: 'janela', browser: 'aba' }[screen.getVideoTracks()[0]?.getSettings().displaySurface] || '?'}, captura do ${nat ? 'Concroliso' : 'navegador'}, som ${audioSrc === null ? 'não' : audioSrc === 'system' ? 'do PC' : 'de um programa'}`); // v55
+  regLive.t0 = Date.now(); regLive.at = 0; reg('live', `começou: ${qName($('quality').value)}, modo ${liveMode()}, ${{ monitor: 'tela inteira', window: 'janela', browser: 'aba' }[screen.getVideoTracks()[0]?.getSettings().displaySurface] || '?'}, captura do ${nat ? 'CROCOLISO' : 'navegador'}, som ${audioSrc === null ? 'não' : audioSrc === 'system' ? 'do PC' : 'de um programa'}`); // v55
   screenKind = 'screen'; lowCapTicks = 0; lowCapWarned = false; lowNetTicks = 0; lowNetWarned = false;
   tierQ = ''; tierUpAt = 0; Object.assign(liveAp, { on: false, ok: 0, off: 0, wait: 10000 }); Object.assign(liveBud, { total: 0, holdUntil: 0, hold: 10000, ceil: 0, cutAt: 0 }); // v45: live nova, controle zerado
   if (audioSrc && typeof audioSrc.pid === 'number') {
@@ -7542,7 +7542,7 @@ function showScreen(id, stream) {
     const show = el('button', 'primary', 'Mostrar'); hid.appendChild(show);
     const hide = el('button', 'hideself', '🙈 Ocultar'); hide.title = 'Esconder sua transmissão só pra você';
     // v45 (L5): transmitindo a TELA INTEIRA a 60fps (jogo), a prévia já começa oculta. Desenhar a própria live na sua tela
-    // gastava ~25% de um núcleo com o Concroliso à vista (medido em 18/12/2026). Clicou em "Mostrar" ou "Ocultar": fica
+    // gastava ~25% de um núcleo com o CROCOLISO à vista (medido em 18/12/2026). Clicou em "Mostrar" ou "Ocultar": fica
     // lembrado pra próxima vez (separado do resto: janela, câmera e 30fps continuam começando à mostra).
     const big = screenKind === 'screen' && curQ().fps >= 60 && stream.getVideoTracks()[0]?.getSettings().displaySurface === 'monitor';
     const hideKey = big ? 'hideSelf60' : 'hideSelf';
@@ -7683,7 +7683,7 @@ function paintLiveInfo() {
       : x.r === 'peso' ? `🎞️ muito movimento pra caber em ${fmtMbps(q.kbps)}: ${dropWord()}`
       : x.lad ? `🎮 ${livePrio() === 'fps' ? 'FPS liso' : 'FPS estável'}: a resolução desceu um degrau pra segurar o fps (${x.ladWhy === 'pc' ? 'PC pesado' : x.ladWhy === 'internet' ? 'internet' : 'muito movimento'}). Volta sozinha.`
       // v48: não é só a placa: o processador cheio também derruba a captura (medido na bancada: processador no talo = 24fps)
-      : lowCapTicks >= 2 ? `🎮 sua tela entrega só ${capFps}fps (jogo: PC no limite, limite o FPS do jogo${noBoost() ? ' e abra pelo Concroliso atualizado' : ''} · filme: é normal)`
+      : lowCapTicks >= 2 ? `🎮 sua tela entrega só ${capFps}fps (jogo: PC no limite, limite o FPS do jogo${noBoost() ? ' e abra pelo CROCOLISO atualizado' : ''} · filme: é normal)`
       : rec?.loss >= 3 ? `⚠️ perdendo ${rec.loss}% no caminho (internet dele ou a sua)`
       : x.h >= srcH * 0.95 ? '✅ qualidade cheia' : '';
     const cls = limited ? (x.h < srcH * 0.6 || fps < q.fps * 0.6 ? 'bad' : 'mid') : rec?.loss >= 3 || lowCapTicks >= 2 || x.lad ? 'mid' : 'good';
@@ -7798,8 +7798,8 @@ setInterval(async () => {
         if (lowCapTicks >= 2) why = ` · captura a ${Math.round(cap)}fps`;
         if (lowCapTicks === 5 && !lowCapWarned) {
           lowCapWarned = true;
-          // v48: o aviso fala do PC todo (placa ou processador) e, sem a prioridade do launcher, manda abrir pelo Concroliso atualizado
-          toast(`🎮 Sua tela está entregando só ${Math.round(cap)}fps pra live. Se for jogo, o PC está no limite (placa de vídeo ou processador): ${noBoost() ? 'abra o Concroliso pelo programa atualizado (ele dá prioridade pra live) e ' : ''}limite o FPS do jogo (ex.: 120, ou ligue o V-Sync / Radeon Chill) que a live fica lisa. Se for filme ou vídeo, é normal, pode ignorar.`, 12000);
+          // v48: o aviso fala do PC todo (placa ou processador) e, sem a prioridade do launcher, manda abrir pelo CROCOLISO atualizado
+          toast(`🎮 Sua tela está entregando só ${Math.round(cap)}fps pra live. Se for jogo, o PC está no limite (placa de vídeo ou processador): ${noBoost() ? 'abra o CROCOLISO pelo programa atualizado (ele dá prioridade pra live) e ' : ''}limite o FPS do jogo (ex.: 120, ou ligue o V-Sync / Radeon Chill) que a live fica lisa. Se for filme ou vídeo, é normal, pode ignorar.`, 12000);
         }
         // o upload não aguenta a qualidade escolhida: a resolução (fps liso) ou o fps (resolução fixa) caiu bastante
         if (!why && outs.some(([x]) => x._lad?.i)) why = livePrio() === 'fps' ? ' · FPS liso' : ' · FPS estável'; // v45: resolução menor de propósito, o fps está liso
@@ -7829,7 +7829,7 @@ setInterval(async () => {
       badge.title = (/estável|liso/.test(why) ? 'Segurando o fps: a resolução desceu um degrau pra segurar o fps. Volta sozinha quando o PC ou a internet folgarem.'
         : why ? 'A qualidade caiu por causa ' + (why.includes('internet de') ? 'da internet dessa pessoa: os outros estão recebendo bem.' : why.includes('internet') ? 'da internet (upload). Tente 30fps ou 720p.'
         : why.includes('movimento') ? `da imagem com muito movimento, que não cabe nos Mbps da qualidade escolhida: ${dropWord()}.`
-        : why.includes('captura') ? 'da tela entregando poucos quadros. Jogo: o PC está no limite (placa de vídeo ou processador), limite o FPS do jogo (ex.: 120) ou ligue o V-Sync / Radeon Chill' + (noBoost() ? ' e abra pelo Concroliso atualizado' : '') + '. Filme ou vídeo: é normal (24 ou 30 quadros).' // v48
+        : why.includes('captura') ? 'da tela entregando poucos quadros. Jogo: o PC está no limite (placa de vídeo ou processador), limite o FPS do jogo (ex.: 120) ou ligue o V-Sync / Radeon Chill' + (noBoost() ? ' e abra pelo CROCOLISO atualizado' : '') + '. Filme ou vídeo: é normal (24 ou 30 quadros).' // v48
         : 'do PC pesado. Feche programas ou use 720p.') : 'Qualidade que está saindo pros amigos') + '\nClique pra ver o que está chegando em cada amigo.';
       // conta pra cada um como está saindo pra ele: o selo de quem assiste mostra o motivo (ex.: "internet de Pingo")
       for (const [m, o, , avail] of outs) if (m.data?.open)
@@ -8139,7 +8139,7 @@ function showRestoreOption(data) {
     if (me.user && !$('setupUser').dataset.touched) { $('setupUser').value = me.user; $('setupUser').dataset.touched = '1'; }
     if (me.user && !$('loginUser').value) $('loginUser').value = me.user;
     const b = el('button', 'green', `↩ Entrar como ${me.name || 'minha conta'}`);
-    b.onclick = () => { if (applyBackup(data)) location.reload(); else toast('Não consegui gravar. Feche e abra o Concroliso de novo.'); };
+    b.onclick = () => { if (applyBackup(data)) location.reload(); else toast('Não consegui gravar. Feche e abra o CROCOLISO de novo.'); };
     box.append(el('div', 'rbT', 'Achamos a sua conta salva neste PC:'), b);
   }
   // outras contas guardadas neste PC / no OneDrive: clica e entra com a senha
@@ -8176,7 +8176,7 @@ $('importFile').onchange = async () => {
       data = await openEnv(data, pass);
       if (!data) return toast('Senha errada.');
     }
-    if (!data[KEY + '-me']) return toast('Esse arquivo não é uma conta do Concroliso.');
+    if (!data[KEY + '-me']) return toast('Esse arquivo não é uma conta do CROCOLISO.');
     if (applyBackup(data)) { toast('Conta importada!'); setTimeout(() => location.reload(), 600); }
     else toast('Não consegui gravar a conta.');
   } catch { toast('Não consegui ler esse arquivo.'); }
@@ -8282,7 +8282,7 @@ function vaultsFor(u) {
 }
 // responde quem pede a conta de alguém (tela de entrar em outro PC)
 // v41: manda um desafio; só entrega o cofre a quem provar a senha. Cofres antigos (sem "a", de quem ainda não
-// atualizou) continuam indo como antes, até o dono abrir o Concroliso novo e eles serem trocados sozinhos.
+// atualizou) continuam indo como antes, até o dono abrir o CROCOLISO novo e eles serem trocados sozinhos.
 const vaultFails = {}; // usuário -> horários de provas erradas (limite: 10 por hora)
 function answerVault(conn) {
   const u = cleanUser(conn.metadata?.user);
@@ -8481,7 +8481,7 @@ async function quickBackup() {
 cartaoLink(); // v55
 if (typeof Peer === 'undefined') {
   // PC ligou e a internet ainda não voltou: tenta de novo sozinho
-  document.body.innerHTML = '<div style="height:100%;display:grid;place-items:center;color:#b5bac1;font:16px Noto Sans,Segoe UI,sans-serif;text-align:center">Sem internet...<br>O Concroliso tenta de novo sozinho.</div>';
+  document.body.innerHTML = '<div style="height:100%;display:grid;place-items:center;color:#b5bac1;font:16px Noto Sans,Segoe UI,sans-serif;text-align:center">Sem internet...<br>O CROCOLISO tenta de novo sozinho.</div>';
   setTimeout(() => location.reload(), 8000);
 } else if (profile) (async () => {
   try { sessionStorage.removeItem('tcRestoring'); } catch {}

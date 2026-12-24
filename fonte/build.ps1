@@ -7,7 +7,7 @@ $src = $PSScriptRoot
 $root = Split-Path $src
 Add-Type -AssemblyName System.Drawing
 
-# ícone: o crocodilo do Concroliso (branco), num quadrado verde arredondado
+# ícone: o crocodilo do CROCOLISO (branco), num quadrado verde arredondado
 $size = 256
 $bmp = New-Object System.Drawing.Bitmap $size, $size
 $g = [System.Drawing.Graphics]::FromImage($bmp)
@@ -59,7 +59,7 @@ $w.Write($png); $w.Flush()
 # - versão do app: "const APP_VERSION = N;" no TelaCall.html (aumente a cada atualização)
 # - versão do .exe: $LauncherVersion abaixo (aumente só quando mudar o Launcher.cs)
 # - endereço de onde os apps buscam a versão nova: fonte\update-url.txt (o link do GitHub Pages)
-$LauncherVersion = 27   # launcher 27 (v57): o nome certo, Concroliso
+$LauncherVersion = 28   # launcher 28 (v58): nome novo, CROCOLISO
 $html = [System.IO.File]::ReadAllText("$root\TelaCall.html")
 if ($html -notmatch 'const APP_VERSION = (\d+);') { throw "TelaCall.html sem APP_VERSION" }
 $appVersion = [int]$Matches[1]
