@@ -1389,7 +1389,7 @@
 
 <script>
 // aumente a cada atualização: os .exe dos amigos baixam sozinhos quando o número sobe
-const APP_VERSION = 52; // v52: correções da auditoria geral (segurança, pedido de amizade estável, anexos, avisos; o protocolo não mudou)
+const APP_VERSION = 53; // v53: link de convite que entra direto, sem precisar aceitar (campo novo e opcional no fhello; o resto do protocolo não mudou)
 const $ = id => document.getElementById(id);
 // v52: os últimos erros do app ficam guardados SÓ na memória (no máximo 20) e saem no "Copiar diagnóstico". Antes um erro no
 // meio de uma função sumia sem rastro, e ninguém sabia por que algo não funcionou no PC de um amigo. Sem mensagens nem nomes.
@@ -1772,13 +1772,31 @@ function boot() {
   setTimeout(syncProfIdentity, 25000);
   // abriu por um link de convite: manda pedido de amizade pra quem convidou
   const inv = String(new URLSearchParams(location.search).get('convite') || '').toUpperCase();
+  const ik = String(new URLSearchParams(location.search).get('k') || '').toUpperCase(); // v53: chave do link (entra direto)
   if (isCode(inv) && inv !== profile.code && !isFriend(inv)) {
-    setTimeout(() => { addFriend(inv); toast('Convite aceito! Pedido de amizade enviado pra quem te convidou.'); }, 3000);
+    if (INV_RE.test(ik)) { const p = load('invpend', {}); p[inv] = ik; save('invpend', p); }
+    setTimeout(() => {
+      addFriend(inv);
+      toast(INV_RE.test(ik) ? 'Convite aceito! Você entra assim que quem te convidou estiver com o Concorde aberto.' : 'Convite aceito! Pedido de amizade enviado pra quem te convidou.', 6000);
+    }, 3000);
   }
   if (inv) history.replaceState(null, '', location.pathname + (perfil ? '?perfil=' + perfil : ''));
 }
 
 // ---------- convidar para o servidor ----------
+// v53: o link de convite leva uma chave secreta (&k=...). Quem abre o link manda o pedido de amizade com essa chave, e o
+// Concorde de quem convidou aceita sozinho, sem cartão nem clique (igual o convite do Discord). Sem a chave (link antigo,
+// pedido pelo @usuário) continua o pedido normal. "Trocar o link" sorteia outra chave: os links antigos voltam a ser pedido
+// normal. Bloqueados nunca entram. Concorde antigo de quem convidou ignora a chave: vira pedido normal, como antes.
+const INV_RE = /^[A-Z2-9]{16}$/;
+function myInvKey() {
+  let k = load('invkey', null);
+  if (!INV_RE.test(k || '')) { k = randomCode(16); save('invkey', k); }
+  return k;
+}
+// chave do link que EU abri, pra mandar a quem me convidou (só enquanto ainda não somos amigos)
+function invKeyFor(code) { if (isFriend(code) && online.get(code)?.theyAdded) return ''; const k = load('invpend', {})[code]; return INV_RE.test(k || '') ? k : ''; }
+function dropInvPend(code) { const p = load('invpend', {}); if (code in p) { delete p[code]; save('invpend', p); } }
 let siteUrl = /^https:$/.test(location.protocol) ? location.origin + location.pathname.replace(/[^/]*$/, '') : '';
 async function openInvite() {
   if (!siteUrl) {
@@ -1788,16 +1806,19 @@ async function openInvite() {
   $('invTitle').textContent = `Convide amigos para ${channels.server?.name || 'o servidor'}`;
   if (siteUrl) {
     // com relay configurado, o link leva junto (assim conecta até quem usa VPN ou 4G)
-    const link = `${siteUrl}?convite=${profile.code}` + (relayCfg ? '#relay=' + relayToLink(relayCfg) : '');
+    const link = `${siteUrl}?convite=${profile.code}&k=${myInvKey()}` + (relayCfg ? '#relay=' + relayToLink(relayCfg) : ''); // v53: &k = entra direto
     const text = `Entra no ${channels.server?.name || 'servidor'} no Concorde!\n` +
       `Pelo navegador: ${link}\nOu instale o programa: ${siteUrl}concorde-setup.exe e me adicione: @${profile.user}`;
     box.append(el('div', 'lbl', 'Envie um link de convite para um amigo'));
     const row = el('div', 'invRow'); const inp = document.createElement('input'); inp.value = link; inp.readOnly = true;
     const b = el('button', 'primary', 'Copiar'); b.onclick = () => { copy(link); b.textContent = 'Copiado'; b.classList.replace('primary', 'green'); };
     row.append(inp, b); box.appendChild(row);
-    box.appendChild(el('div', 'tip', 'Quem abrir o link entra direto pelo navegador e já te manda o pedido de amizade. O link não expira.'));
+    box.appendChild(el('div', 'tip', 'Quem abrir o link entra direto no servidor, sem você precisar aceitar. Precisa do seu Concorde aberto: se estiver fechado, a pessoa entra quando você abrir. O link não expira; só passe pra quem você quer no servidor.'));
     const all = el('button', '', '📋 Copiar convite completo (link + programa)'); all.onclick = () => copy(text); all.style.marginTop = '12px';
-    box.appendChild(all);
+    // v53: link vazou? sorteia outra chave e os links antigos param de entrar direto
+    const rot = el('button', '', '🔄 Trocar o link (o antigo para de entrar direto)'); rot.style.marginTop = '8px';
+    rot.onclick = () => { if (!confirm('Trocar o link? Quem abrir o link antigo vai mandar um pedido de amizade normal, que você precisa aceitar.')) return; save('invkey', randomCode(16)); openInvite(); toast('Link trocado. Mande o novo pra quem você quer no servidor.'); };
+    box.append(all, rot);
   } else {
     box.append(el('div', 'lbl', 'Mande isto pro seu amigo'));
     const row = el('div', 'invRow'); const inp = document.createElement('input'); inp.value = '@' + profile.user; inp.readOnly = true;
@@ -1859,6 +1880,7 @@ function changeUser() {
 // v46: "fc" = sei usar o canal separado de arquivos (N3); "now" = meu relógio, pro amigo descontar a diferença ao
 // conferir o horário das ações de moderação (S2). Versões antigas ignoram os dois.
 const fhelloMsg = (code, conn) => ({ t: 'fhello', name: profile.name, user: profile.user, friend: isFriend(code), fc: 1, now: Date.now(),
+  ...(invKeyFor(code) ? { ik: invKeyFor(code) } : {}), // v53: abri o link de convite dele: a chave faz ele aceitar sozinho
   ...(myPub ? { pub: myPub, n: conn ? (conn._idn || (conn._idn = b64(crypto.getRandomValues(new Uint8Array(16))))) : undefined } : {}) });
 
 // ---------- v42: identidade assinada (Etapa 4 da auditoria) ----------
@@ -2233,6 +2255,7 @@ function onFriendData(code, conn, m) {
     if (isFriend(code)) {
       const wasReady = o?.theyAdded && o.conn === conn; // v52 (C16): conexão nova (o amigo reabriu o app em menos de 60 s) sincroniza de novo
       online.set(code, { conn, name, user, theyAdded: !!m.friend, lastSeen: Date.now(), room: o?.room || null });
+      if (m.friend) dropInvPend(code); // v53
       if (m.fc) fileChan(code, conn); // v46 (N3): os dois lados sabem usar o canal separado de arquivos
       if (Number.isFinite(m.now) && Math.abs(m.now - Date.now()) < 86400000) clockSkew.set(code, m.now - Date.now()); // v46 (S2)
       const f = friends.find(x => x.code === code);
@@ -2252,7 +2275,9 @@ function onFriendData(code, conn, m) {
       // sozinha (o código não conferia se ela já era amiga) e recebia o histórico e as cópias com senha. Agora é sempre um
       // pedido normal, com o cartão da v51: quem era amigo e ficou de fora da cópia volta com um clique em Aceitar.
       requests.set(code, { conn, name, user });
-      reqArrived(code); // v51: cartão no canto, som e aviso do Windows (antes era só um aviso de 3 s no meio da tela)
+      // v53: veio pelo meu link de convite, com a chave que está valendo: entra direto (sem cartão e sem clique)
+      if (typeof m.ik === 'string' && m.ik === myInvKey()) { addFriend(code, name, user); toast(`👋 ${name || code} entrou pelo seu link de convite`, 5000); }
+      else reqArrived(code); // v51: cartão no canto, som e aviso do Windows (antes era só um aviso de 3 s no meio da tela)
     }
     renderFriends(); renderRooms();
   } else if (m.t === 'vault' && isFriend(code)) keepVault(m.v, code);
@@ -5795,7 +5820,7 @@ async function testRelay(c) {
 }
 async function relayInviteLink() {
   if (!siteUrl) { try { siteUrl = (await (await fetch('/api/update', { headers: { 'X-TelaCall': '1' }, cache: 'no-store' })).json()).url || ''; } catch {} }
-  return `${siteUrl || 'https://justinocosta007.github.io/concorde/'}?convite=${profile.code}#relay=${relayToLink(relayCfg)}`;
+  return `${siteUrl || 'https://justinocosta007.github.io/concorde/'}?convite=${profile.code}&k=${myInvKey()}#relay=${relayToLink(relayCfg)}`; // v53: &k
 }
 function openRelay() {
   const c = relayCfg;
