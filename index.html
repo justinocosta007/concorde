@@ -680,6 +680,7 @@
   #toast.show{opacity:1}
   #liveBadge{position:fixed;top:8px;left:50%;transform:translateX(-50%);z-index:30;display:flex;align-items:center;gap:8px;background:#da373c;color:#fff;font-size:13px;font-weight:600;padding:5px 6px 5px 12px;border-radius:20px;box-shadow:0 2px 10px #0008}
   #liveBadge[hidden]{display:none}
+  #linkCard{z-index:60;background:#000d} #linkCard[hidden]{display:none} #linkCard .card{max-width:420px} #linkCard h2{margin:0 0 8px} #linkCard button{display:block;width:100%;margin-top:12px;padding:11px} #linkCard p{line-height:1.45} #linkCard #lkTip{margin-top:12px;font-size:13px} #linkCard a{color:#00a8fc} /* v55 */
   #liveBadge .lbDot{width:8px;height:8px;border-radius:50%;background:#fff;animation:lbPulse 1.4s infinite}
   #liveBadge button{background:#fff;color:#da373c;border:0;border-radius:14px;padding:3px 10px;font-weight:700;cursor:pointer}
   @keyframes lbPulse{50%{opacity:.3}}
@@ -799,6 +800,9 @@
   .vbtns button:hover{background:#36363c;filter:none}
   .vbtns button.on{background:var(--green);border-color:var(--green);color:#fff}
   .vbtns button.off{color:#f23f43}
+  /* v55: a live está saindo sem som (o botão ao lado do microfone é só a sua voz) */
+  #liveMuda{display:block;width:100%;margin-top:8px;padding:7px 10px;border:0;border-radius:8px;background:#da373c;color:#fff;font-size:13px;font-weight:700;cursor:pointer}
+  #liveMuda[hidden]{display:none}
   .vbtns button.off .slash,.vbtns button.idle .slash{display:inline}
   .vbtns button.idle .slash{stroke:#fbfbfb;stroke-width:2.2}
   /* v47: linha do usuário (56 px): foto de 40 px com a bolinha, nome 16 px negrito, status 13 px #abacb2;
@@ -1042,8 +1046,9 @@
           <button id="vbCam" title="Ligar câmera"><svg class="ic" viewBox="0 0 24 24"><path d="M17 10.5V7a1 1 0 0 0-1-1H4a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-3.5l4 4v-11z"/><path class="slash" d="M3 3l18 18" /></svg></button>
           <button id="vbShare" title="Compartilhar tela"><svg class="ic" viewBox="0 0 24 24"><path d="M20 18a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2H0v2h24v-2zm-7-3.5v-2.2c-2.8 0-4.6.85-6 2.7.56-2.65 2.1-5.3 6-5.85V7l4 3.75z"/><path class="slash" d="M3 3l18 18" /></svg></button>
           <button id="vbQual" title="Qualidade da transmissão"><svg class="ic" viewBox="0 0 24 24"><path d="M4 4h6v6H4zm10 0h6v6h-6zM7 14a3 3 0 1 1 0 6 3 3 0 0 1 0-6zm10 0l3.5 6h-7z"/></svg></button>
-          <button id="vbSound" title="Som da transmissão"><svg class="ic" viewBox="0 0 24 24"><path d="M3 9v6h4l5 5V4L7 9zm13.5 3A4.5 4.5 0 0 0 14 8v8a4.5 4.5 0 0 0 2.5-4zM14 3.2v2.1a7 7 0 0 1 0 13.4v2.1a9 9 0 0 0 0-17.6z"/><path class="slash" d="M3 3l18 18" /></svg></button>
+          <button id="vbSound" title="Som da live"><svg class="ic" viewBox="0 0 24 24"><path d="M20 4H4a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h4v2h8v-2h4a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2zm0 12H4V6h16z"/><path d="M6.5 9.3v3.4h2.2l2.8 2.6V6.7L8.7 9.3zM13 8.6a2.7 2.7 0 0 1 0 4.8zM14.6 6.9a4.9 4.9 0 0 1 0 8.2l.8 1a6.2 6.2 0 0 0 0-10.2z"/><path class="slash" d="M3 3l18 18" /></svg></button>
         </div>
+        <button id="liveMuda" hidden></button>
       </div>
       <div class="mebox">
         <div class="av" id="meAv"><div class="dot on"></div></div>
@@ -1381,6 +1386,7 @@
         <div class="tog"><div><b>Relay</b><div class="tip" id="relayInfo"></div></div><button id="btnRelay" style="white-space:nowrap;flex-shrink:0">🛰️ Configurar relay</button></div>
         <div class="tog"><div><b>Esconder meu IP</b><div class="tip">Tudo passa pelo relay: ninguém (nem amigos) vê o seu IP. Precisa de um relay configurado. A voz e a tela podem ficar um pouco mais lentas.</div></div><input type="checkbox" class="tsw" id="sHideIp"></div>
         <div class="tog"><div><b>Diagnóstico</b><div class="tip">Como está a sua conexão com cada pessoa (direto ou relay, ping, perda). Sem mensagens, nomes ou senhas: dá pra mandar pra quem for ajudar.</div></div><button id="btnDiag" style="white-space:nowrap;flex-shrink:0">📋 Copiar diagnóstico</button></div>
+        <div class="tog"><div><b>Registro</b><div class="tip">O Concorde anota neste PC o que aconteceu e por quê: quedas de fps, conexões e erros dos últimos 7 dias. Sem mensagens, nomes nem senhas. Nada é enviado: só sai daqui se você copiar.</div></div><div style="display:flex;gap:8px;flex-shrink:0"><button id="btnRegPasta" style="white-space:nowrap" hidden>📂 Abrir pasta</button><button id="btnReg" style="white-space:nowrap">📝 Copiar registro</button></div></div>
       </section>
     </div>
   </div>
@@ -1390,17 +1396,59 @@
 <div id="toast"></div>
 <div id="reqPop"></div><!-- v51: cartões de pedido de amizade (canto de baixo à direita) -->
 <!-- v37: aviso fixo enquanto transmite (o aviso do Edge fica escondido, então este não pode sumir) -->
+<!-- v55: chegou pelo link de convite, no site -->
+<div id="linkCard" class="modal" hidden><div class="card">
+  <h2>Você recebeu um convite</h2>
+  <p>Se o navegador perguntar, clique em <b>Abrir</b>: você entra com a conta do seu programa. Se o Concorde abriu, pode fechar esta aba.</p>
+  <button id="lkApp" class="primary">Abrir no Concorde instalado</button>
+  <button id="lkWeb">Não tenho o programa: entrar pelo navegador</button>
+  <p id="lkTip" hidden>Não abriu? Feche e abra o seu Concorde uma vez, pra ele atualizar, e clique de novo. Se não tem o programa, entre pelo navegador ou <a href="concorde-setup.exe">baixe aqui</a>.</p>
+</div></div>
 <div id="liveBadge" hidden><span class="lbDot"></span><span id="lbText">Você está ao vivo</span><button id="lbStop">Parar</button></div>
 
 <script>
 // aumente a cada atualização: os .exe dos amigos baixam sozinhos quando o número sobe
-const APP_VERSION = 54; // v54: live estável: sem o corte de fps do navegador (o "PC pesado" a 15 fps), quadros direto do programa, app na placa embutida, imagem parada, e as correções da auditoria de 23/12/2026 (launcher 24)
+const APP_VERSION = 55; // v55: live cravada em 60 fps, aviso "Live sem som", link de convite que abre o programa instalado e registro no PC (launcher 25). v54: live estável: sem o corte de fps do navegador (o "PC pesado" a 15 fps), quadros direto do programa, app na placa embutida, imagem parada, e as correções da auditoria de 23/12/2026 (launcher 24)
 const $ = id => document.getElementById(id);
 // v52: os últimos erros do app ficam guardados SÓ na memória (no máximo 20) e saem no "Copiar diagnóstico". Antes um erro no
 // meio de uma função sumia sem rastro, e ninguém sabia por que algo não funcionou no PC de um amigo. Sem mensagens nem nomes.
 const errLog = [];
+// v55: REGISTRO. O que aconteceu e por quê (live, quedas, conexões, erros), pra dar pra entender um problema depois que ele passou. O programa
+// (launcher 25) grava em %LOCALAPPDATA%\TelaCall\registro, um arquivo por dia, 7 dias; no site e no programa antigo fica só na memória (as
+// últimas 400 linhas). NUNCA sai do PC sozinho. Sem mensagens, nomes, códigos, IPs, endereços nem títulos de janela: amigo vira "pessoa 1".
+const regMem = [], regFila = [], regQuem = new Map();
+let regPronto = false, regMin = 0, regN = 0, regPerdidas = 0;
+const regPessoa = id => { const c = String(id || '').replace('telacall-v1-', ''); if (!c) return 'pessoa ?'; if (!regQuem.has(c)) regQuem.set(c, 'pessoa ' + (regQuem.size + 1)); return regQuem.get(c); };
+function regLimpa(s) {
+  s = String(s).replace(/telacall-v1-([\w-]+)/g, (_, c) => regPessoa(c)).replace(/\b(?:https?|wss?|stuns?|turns?|blob|concorde\w*):[^\s'")]+/gi, '[endereço]').replace(/\b\d{1,3}(?:\.\d{1,3}){3}\b/g, '[ip]')
+    .replace(/\b(?:[0-9a-f]{1,4}:){3,7}[0-9a-f]{0,4}\b/gi, '[ip]').replace(/[^\s@]+@[^\s@]+\.\w+/g, '[e-mail]').replace(/\b[A-Za-z0-9_+\/-]{32,}=*/g, '[código]').replace(/[A-Z]:\\Users\\[^\\"']+/gi, 'C:\\Users\\...');
+  try { for (const x of [profile, ...friends]) for (const k of ['code', 'user', 'name']) if (x?.[k] && String(x[k]).length > 2) s = s.split(x[k]).join(k === 'code' && x !== profile ? regPessoa(x.code) : '[eu/amigo]'); } catch {} // ainda não carregou
+  return s.replace(/[\r\n\t]+/g, ' ').slice(0, 600);
+}
+function reg(tipo, texto) {
+  try {
+    const d = new Date(), min = Math.floor(d / 60000);
+    if (min !== regMin) { if (regPerdidas) { const n = regPerdidas; regPerdidas = 0; regN = 0; regMin = min; reg('registro', n + ' linhas a mais nesse minuto não foram anotadas'); } regMin = min; regN = 0; }
+    if (++regN > 120) { regPerdidas++; return; } // um erro em laço não enche o disco
+    const l = d.toLocaleTimeString('pt-BR') + '.' + String(d.getMilliseconds()).padStart(3, '0') + '  ' + tipo.padEnd(9) + ' ' + regLimpa(texto);
+    regMem.push(l); if (regMem.length > 400) regMem.shift();
+    regFila.push(l); if (regFila.length > 400) regFila.shift();
+  } catch {}
+}
+function regGrava(saindo) { // manda pro programa gravar (a cada 3 s, e na hora de fechar)
+  if (!regPronto || !regFila.length) return;
+  const l = regFila.splice(0);
+  fetch('/api/registro', { method: 'POST', headers: { 'X-TelaCall': '1' }, body: l.join('\n'), keepalive: !!saindo }).then(r => { if (!r.ok) throw 0; }).catch(() => { if (!saindo) regFila.unshift(...l.slice(-300)); });
+}
+setInterval(regGrava, 3000);
+window.addEventListener('pagehide', () => { reg('app', 'fechando a página'); regGrava(true); });
+{ // a página travou? (com ela travada, live e voz engasgam)
+  let u = performance.now();
+  setInterval(() => { const n = performance.now(), d = n - u - 1000; u = n; if (d > 700 && !document.hidden) reg('travou', 'a página ficou ' + (d / 1000).toFixed(1) + ' s sem responder'); }, 1000);
+}
 function logErr(tipo, e) {
   try {
+    reg('ERRO', tipo + ': ' + String(e?.stack || e?.message || e).split('\n').slice(0, 4).join(' | '));
     errLog.push(new Date().toLocaleTimeString('pt-BR') + ' ' + tipo + ': ' + String(e?.stack || e?.message || e).split('\n').slice(0, 2).join(' | ').slice(0, 300));
     if (errLog.length > 20) errLog.shift();
   } catch {}
@@ -1451,11 +1499,15 @@ function saveRelay(c) {
   applyTurn();
 }
 const relayToLink = c => btoa(unescape(encodeURIComponent(JSON.stringify(c)))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
-const relayFromLink = s => cleanRelay(JSON.parse(decodeURIComponent(escape(atob(s.replace(/-/g, '+').replace(/_/g, '/'))))));
+// v55: relay de link nunca se passa pelo do líder nem fica na frente dele (by e at vinham do próprio link: qualquer site montava um que o app
+// chamava de "do líder" e que o do líder de verdade nunca mais trocava). E só entra em quem não tem relay nenhum
+const relayFromLink = s => { const c = cleanRelay(JSON.parse(decodeURIComponent(escape(atob(s.replace(/-/g, '+').replace(/_/g, '/')))))); return c && { ...c, by: '', at: 0 }; };
 try { relayCfg = cleanRelay(JSON.parse(localStorage.getItem(RELAY_KEY) || 'null')); } catch {}
+let linkRelay = '';
 { // abriu por um link com relay (#relay=...): guarda e tira do endereço
   const m = location.hash.match(/[#&]relay=([\w-]+)/);
   if (m) {
+    linkRelay = m[1]; // v55: vai junto se o link abrir no programa
     try { const c = relayFromLink(m[1]); if (c && (!relayCfg || c.at > relayCfg.at)) relayCfg = c, localStorage.setItem(RELAY_KEY, JSON.stringify(c)); } catch {}
     history.replaceState(null, '', location.pathname + location.search);
   }
@@ -1711,7 +1763,7 @@ async function copy(text) {
   catch { prompt('Copie:', text); }
 }
 // v47: igual Discord, o estado da conexão só aparece (embaixo do nome do servidor) quando NÃO está tudo certo
-function setStatus(t) { $('status').textContent = t; $('status').parentElement.classList.toggle('ok', t === 'online'); }
+function setStatus(t) { if ($('status').textContent !== t) reg('sinal', t); $('status').textContent = t; $('status').parentElement.classList.toggle('ok', t === 'online'); }
 
 // ---------- início ----------
 $('setupName').addEventListener('input', () => {
@@ -1794,14 +1846,46 @@ function boot() {
   // abriu por um link de convite: manda pedido de amizade pra quem convidou
   const inv = String(new URLSearchParams(location.search).get('convite') || '').toUpperCase();
   const ik = String(new URLSearchParams(location.search).get('k') || '').toUpperCase(); // v53: chave do link (entra direto)
-  if (isCode(inv) && inv !== profile.code && !isFriend(inv)) {
-    if (INV_RE.test(ik)) { const p = load('invpend', {}); p[inv] = ik; save('invpend', p); }
-    setTimeout(() => {
-      addFriend(inv);
-      toast(INV_RE.test(ik) ? 'Convite aceito! Você entra assim que quem te convidou estiver com o Concorde aberto.' : 'Convite aceito! Pedido de amizade enviado pra quem te convidou.', 6000);
-    }, 3000);
-  }
-  if (inv) history.replaceState(null, '', location.pathname + (perfil ? '?perfil=' + perfil : ''));
+  // v55: no site, espera a pessoa escolher entre o programa instalado e o navegador (cartaoLink)
+  if (inv) linkEscolha.then(() => { entraPeloLink(inv, ik); history.replaceState(null, '', location.pathname + (perfil ? '?perfil=' + perfil : '')); });
+  // v55 (programa 25): convite aberto pelo link com o programa instalado
+  isExeP.then(ok => { if (!ok || launcherV < 25) return; pegaConvite(); setInterval(pegaConvite, 5000); addEventListener('focus', pegaConvite); });
+}
+function entraPeloLink(inv, ik) {
+  if (!isCode(inv)) return;
+  if (inv === profile.code) return toast('Esse link de convite é o seu 😅');
+  if (isFriend(inv) && online.get(inv)?.theyAdded) return toast('Você já está no servidor de ' + friendName(inv) + '.');
+  if (INV_RE.test(ik)) { const p = load('invpend', {}); p[inv] = ik; save('invpend', p); }
+  setTimeout(() => {
+    const novo = !isFriend(inv); if (novo) addFriend(inv); // já liga pra quem convidou
+    // já existe conexão com quem convidou (ele me tirou da lista, ou eu já tinha pedido): a chave vai por ela, na hora
+    const manda = liga => { const o = online.get(inv); if (o?.theyAdded) return; if (o?.conn?.open) o.conn.send(fhelloMsg(inv, o.conn)); else if (liga) { attempts.delete(inv); backoff.delete(inv); pollFriends(); } };
+    manda(!novo); setTimeout(() => manda(true), 6000);
+    toast(INV_RE.test(ik) ? 'Convite aceito! Você entra assim que quem te convidou estiver com o Concorde aberto.' : 'Convite aceito! Pedido de amizade enviado pra quem te convidou.', 6000);
+  }, peer?.open ? 200 : 3000);
+}
+// ---------- v55: link de convite que abre o programa instalado ----------
+// O programa 25 atende endereços concorde://. No site, o link mostra um cartão e já tenta abrir o programa; quem não tem entra pelo
+// navegador. O programa guarda o convite e a página dele busca aqui. O relay do link só entra se este app ainda não tiver um.
+const LINK_SITE = location.protocol === 'https:', LINK_PROG = 'concorde';
+let linkEscolha = Promise.resolve(), convBusca = false;
+async function pegaConvite() {
+  if (convBusca) return; convBusca = true;
+  try {
+    const r = await fetch('/api/convite', { headers: { 'X-TelaCall': '1' }, cache: 'no-store' }), j = r.ok ? await r.json() : null;
+    if (!j || !isCode(j.c)) return;
+    if (j.r && !relayCfg) try { const c = relayFromLink(j.r); if (c) { saveRelay(c); toast('🛰️ Este convite trouxe um relay (' + relayHost(c) + ') pra ajudar a conectar. Pra tirar: Configurações, Relay.', 8000); } } catch (e) { logErr('relay do convite', e); }
+    entraPeloLink(j.c, String(j.k || ''));
+  } catch {} finally { convBusca = false; }
+}
+function cartaoLink() {
+  const p = new URLSearchParams(location.search), c = String(p.get('convite') || '').toUpperCase(), k = String(p.get('k') || '').toUpperCase();
+  if (!LINK_SITE || !isCode(c) || !/Windows NT/.test(navigator.userAgent)) return; // celular e Mac: direto no navegador, como antes
+  const url = LINK_PROG + '://convite?c=' + c + (INV_RE.test(k) ? '&k=' + k : '') + (/^[\w-]{1,1500}$/.test(linkRelay) ? '&r=' + linkRelay : '');
+  linkEscolha = new Promise(res => { $('lkWeb').onclick = () => { $('linkCard').hidden = true; res(); }; });
+  $('lkApp').onclick = () => { location.href = url; $('lkTip').hidden = false; };
+  $('linkCard').hidden = false;
+  if (navigator.userAgentData) setTimeout(() => { if (!$('linkCard').hidden) location.href = url; }, 500); // Edge e Chrome: já tenta abrir (sem o programa, não acontece nada)
 }
 
 // ---------- convidar para o servidor ----------
@@ -1834,7 +1918,7 @@ async function openInvite() {
     const row = el('div', 'invRow'); const inp = document.createElement('input'); inp.value = link; inp.readOnly = true;
     const b = el('button', 'primary', 'Copiar'); b.onclick = () => { copy(link); b.textContent = 'Copiado'; b.classList.replace('primary', 'green'); };
     row.append(inp, b); box.appendChild(row);
-    box.appendChild(el('div', 'tip', 'Quem abrir o link entra direto no servidor, sem você precisar aceitar. Precisa do seu Concorde aberto: se estiver fechado, a pessoa entra quando você abrir. O link não expira; só passe pra quem você quer no servidor.'));
+    box.appendChild(el('div', 'tip', 'Quem abrir o link entra direto no servidor, sem você precisar aceitar: no programa, se tiver instalado, ou no navegador. Precisa do seu Concorde aberto: se estiver fechado, a pessoa entra quando você abrir. O link não expira; só passe pra quem você quer no servidor.'));
     const all = el('button', '', '📋 Copiar convite completo (link + programa)'); all.onclick = () => copy(text); all.style.marginTop = '12px';
     // v53: link vazou? sorteia outra chave e os links antigos param de entrar direto
     const rot = el('button', '', '🔄 Trocar o link (o antigo para de entrar direto)'); rot.style.marginTop = '8px';
@@ -2175,6 +2259,7 @@ function startPeer() {
     }
   });
   p.on('error', e => {
+    if (e.type !== 'peer-unavailable') reg('sinal', 'erro ' + e.type + ': ' + (e.message || '')); // v55
     if (e.type === 'unavailable-id') {
       // aba antiga ainda registrada no servidor, ou o app aberto em outra janela
       setStatus('já aberto em outra janela? tentando de novo...');
@@ -5178,6 +5263,7 @@ async function enterCall(r) {
 
 function leaveCall() {
   if (!room) return;
+  reg('call', 'saí da call (' + (members.size + 1) + ' pessoas)'); // v55
   SND.disconnect();
   if (screen) stopShare();
   for (const m of [...members.values()]) dropMember(m.id, true);
@@ -5436,6 +5522,7 @@ function watchIce(c) {
   const pc = c?.peerConnection; if (!pc || c._iceW) return; c._iceW = true;
   pc.addEventListener('iceconnectionstatechange', () => {
     const s = pc.iceConnectionState;
+    if (s !== 'checking' && s !== 'completed') reg('conexão', regPessoa(c.peer) + ' (' + (c.type === 'data' ? 'dados' : c.metadata?.type === 'screen' ? 'live' : 'voz') + '): ' + ({ connected: 'ligada', disconnected: 'CAIU, tentando voltar', failed: 'FALHOU', closed: 'fechada' }[s] || s)); // v55
     c._netLost = s === 'disconnected' || s === 'failed';
     if (c._netLost) netTrouble(c.peer);
   });
@@ -5620,6 +5707,7 @@ function broadcast(msg) {
 const rewatch = new Map(); // peerId -> quando caiu
 function dropMember(id, silent) {
   const m = members.get(id); if (!m) return;
+  reg('call', regPessoa(id) + ' saiu' + (silent ? ' (eu saí ou troquei de call)' : '')); // v55
   members.delete(id);
   if (m.watch && !silent && room) rewatch.set(id, Date.now()); // v46 (N2)
   if (m.greeted && !silent && room) leftCall.set(room.id + '|' + id, Date.now()); // v54: ver meetInRoom
@@ -6307,7 +6395,8 @@ function myLiveDiag(ticks) {
   const prio = launcherV >= 19 ? (beatOkAt && Date.now() - beatOkAt < 25000 ? 'ligada' : 'NÃO confirmada') : launcherV ? 'launcher antigo (sem prioridade)' : 'aberto no navegador (sem prioridade)';
   return `Minha live: ${qName($('quality').value)} (valendo ${effKey()}) · modo ${livePrio()} · ${screenKind === 'cam' ? 'câmera' : tipo}` +
     ` · capturado pelo ${tr?._nat ? `Concorde (programa ${launcherV})` : 'navegador'}` + // v49
-    (tr?._nat ? ` (quadros ${tr._nat.n}, pulados ${tr._nat.skip}, com a live ocupada ${tr._nat.skipBusy}, folga ${tr._nat.folga} ms, ritmo: ${tr._nat.modo}, conexão ${tr._nat.via})` : '') + // v54
+    (tr?._nat ? ` (quadros ${tr._nat.n}, repetidos ${tr._nat.rep}, pulados ${tr._nat.skip}, com a live ocupada ${tr._nat.skipBusy}, folga ${tr._nat.folga} ms, ritmo: ${tr._nat.modo}, conexão ${tr._nat.via})` : '') + // v54
+    (tr?._metro ? ` (metrônomo: novos ${tr._metro.n}, repetidos ${tr._metro.rep}, pulados ${tr._metro.skip}, folga ${tr._metro.folga} ms)` : '') + // v55
     ` · captura ${st.width || '?'}x${st.height || '?'} pedida a ${Math.round(st.frameRate || 0)}, entregando ${Math.round(trackFps(tr))}fps` +
     ` · placa do app: ${gpuInfo?.duas ? (naEmbutida() ? 'embutida ' : 'principal ') : ''}(${gpuNome().replace(/^ANGLE \([^,]*, |\s*\(0x.*$/g, '') || '?'}${gpuInfo?.prova === 'ruim' ? '; voltou: ' + gpuInfo.motivo : ''})` + // v54
     ` · prioridade do launcher: ${prio} · página escondida: ${document.hidden ? 'sim' : 'não'} · relógio da página ${ticks}/20`;
@@ -6328,7 +6417,10 @@ async function callDiag() {
   }
   return rows;
 }
-setInterval(() => { if (room && members.size) callDiag().catch(() => {}); }, 10000);
+setInterval(() => { if (room && members.size) callDiag().then(rs => { // v55: só anota a voz quando ela está ruim, ou uma vez por minuto
+  const cheio = Date.now() - (regLive.voz || 0) > 58000; if (cheio) regLive.voz = Date.now();
+  for (const r of rs) if (cheio || !r.voz || r.perda > 3 || r.ping > 250) reg('voz', `${regPessoa(r.code)}: ${r.tipo}, ping ${r.ping ?? '?'} ms, perda ${r.perda ?? '?'}%${r.voz ? '' : ', SEM VOZ'}`);
+}).catch(() => {}); }, 10000);
 $('btnDiag').onclick = async () => {
   const b = $('btnDiag'); b.disabled = true; b.textContent = 'Medindo...';
   try {
@@ -6360,6 +6452,14 @@ $('btnDiag').onclick = async () => {
     toast('📋 Diagnóstico copiado: cole (Ctrl+V) na conversa com quem for ajudar.', 5000);
   } finally { b.disabled = false; b.textContent = '📋 Copiar diagnóstico'; }
 };
+// v55: copia o fim do registro (o do programa, que guarda de antes de fechar; sem ele, o da memória)
+$('btnReg').onclick = async () => {
+  let txt = ''; regGrava(); await new Promise(r => setTimeout(r, 400));
+  if (regPronto) try { const r = await fetch('/api/registro', { headers: { 'X-TelaCall': '1' }, cache: 'no-store' }); if (r.ok) txt = await r.text(); } catch {}
+  txt = txt || regMem.join('\n'); window._lastReg = txt;
+  if (await navigator.clipboard.writeText(txt).then(() => true, () => false)) toast('📝 Registro copiado: cole (Ctrl+V) na conversa com quem for ajudar.', 5000); else toast('Não deu pra copiar o registro.');
+};
+$('btnRegPasta').onclick = () => fetch('/api/registro?abrir=1', { method: 'POST', headers: { 'X-TelaCall': '1' } }).catch(() => {});
 $('sDuck').onchange = () => { settings.duck = $('sDuck').checked; save('settings', settings); };
 $('sDuckAmt').oninput = () => { settings.duckAmt = +$('sDuckAmt').value; save('settings', settings); };
 $('sAdvBtn').onclick = () => { const b = $('sAdv'); b.hidden = !b.hidden; $('sAdvBtn').textContent = b.hidden ? '⌄' : '⌃'; };
@@ -6533,8 +6633,9 @@ function evenDiv(w, h, s0) {
 // 1080p e 900p pra 1440p. No piso não desce mais: aí sim o fps cai um pouco. Depois de 10 s liso tenta subir de volta;
 // se cair de novo logo em seguida, espera o dobro (até 5 min) antes de tentar outra vez.
 // (O degrau ÷2 da auditoria ficou de fora: 1080÷2 = 540 e 1440÷2 = 720, os dois abaixo do piso pedido.)
-const LAD = [1, 1.25, 1.5];
-const ladFloor = h => h >= 1300 ? 900 : h >= 1000 ? 720 : h * 2 / 3;
+// v55: ele pediu 60 fps cravados em qualquer situação: o piso desceu (Full HD até 360p, Quad HD até 480p) e, com o fps pela metade, desce dois de uma vez
+const LAD = [1, 1.25, 1.5, 2, 3];
+const ladFloor = h => h >= 1300 ? 480 : Math.min(h, 360);
 const ladMax = h => { let i = 0; while (i + 1 < LAD.length && h / LAD[i + 1] >= ladFloor(h) - 1) i++; return i; };
 // s = memória do degrau dessa pessoa; x = a medida de agora. Devolve true se trocou de degrau.
 function ladDecide(s, x, now) {
@@ -6544,11 +6645,19 @@ function ladDecide(s, x, now) {
   // a meta é o fps da qualidade, ou o que a captura entrega se for menos (tela parada e filme entregam poucos quadros: é normal)
   const goal = x.src > 10 ? Math.min(x.target, x.src) : x.target;
   const bad = x.src > 10 && (x.fps < goal * 0.85 || (x.cpu && x.fps < goal * 0.92));
+  // v55: desceu e o fps não melhorou nem 8%, com internet e imagem folgadas: não era a resolução (é a placa ocupada pelo jogo). Devolve a
+  // nitidez e só tenta de novo daqui a 1 min (dobra até 5 min)
+  if (s.f0 && bad && !x.tight && !(x.qp >= 45) && x.fps < s.f0 * 1.08) {
+    s.i = s.i0; s.at = now; s.f0 = 0; s.bad = 0; s.good = 0; s.pausa = Math.min((s.pausa || 30000) * 2, 300000); s.ate = now + s.pausa;
+    return true;
+  }
+  if (s.f0 && !bad) { s.f0 = 0; s.pausa = 0; } // ajudou
   if (bad) {
     s.good = 0;
-    if (++s.bad < 2 || s.i >= max) return false;
+    if (++s.bad < 2 || s.i >= max || (now < (s.ate || 0) && !x.tight && !(x.qp >= 45))) return false;
+    s.f0 = x.fps; s.i0 = s.i;
     s.wait = now - s.upAt < 20000 ? Math.min(s.wait * 2, 300000) : 10000;
-    s.i++; s.at = now; s.bad = 0; s.why = x.cpu ? 'pc' : x.tight ? 'internet' : 'peso';
+    s.i = Math.min(max, s.i + (x.fps < goal * 0.5 ? 2 : 1)); s.at = now; s.bad = 0; s.why = x.cpu || (x.pouco && !x.tight) ? 'pc' : x.tight ? 'internet' : 'peso';
     return true;
   }
   s.bad = 0;
@@ -6595,6 +6704,17 @@ function lisoDecide(s, aperto, now) {
   }
   return !!s.on;
 }
+// (v55) O metrônomo repete imagem pra completar os 60. Se a placa que codifica já está sem folga (PC com uma placa só e jogo pesado), a repetida
+// toma a vez da nova e aumenta a fila: medido em 24/12/2026, 261 ms por quadro contra 65, com as MESMAS 42 imagens novas por segundo pra quem
+// assiste. Então: passou de 120 ms por quadro, só repete com a tela parada. Folgou (menos de 40 ms) por 10 s: volta a completar. Apertou de
+// novo em menos de 20 s: espera o dobro (até 5 min). s = memória da live; ms = o pior tempo por quadro nesses 2 s. Devolve true = apertado.
+function apertoDecide(s, ms, now) {
+  if (!s.on) { if (ms > 120) { s.wait = s.off && now - s.off < 20000 ? Math.min(s.wait * 2, 300000) : 10000; s.on = true; s.ok = 0; } }
+  else if (ms > 0 && ms < 40) { if (!s.ok) s.ok = now; if (now - s.ok >= s.wait) { s.on = false; s.off = now; } }
+  else if (ms) s.ok = 0;
+  return !!s.on;
+}
+const liveAp = { on: false, ok: 0, off: 0, wait: 10000 };
 // ---- fim das contas puras ----
 // v54: o que o app pede pro navegador ceder quando aperta. Com o codificador da placa: nada (ver brakeDecide), menos no "FPS liso" com a
 // internet apertada (ver lisoDecide). Com o codificador por programa: "FPS liso" baixa a resolução, os outros modos baixam o fps.
@@ -6662,6 +6782,12 @@ function gpuPaint() {
   $('sGpuTip').textContent = `Este PC tem duas placas: ${g.embutida} (embutida no processador) e ${g.principal}. Pela embutida, a live não disputa a placa com o jogo: sai mais lisa e com menos atraso. Agora o Concorde está na ${naEmbutida() ? 'embutida' : 'principal'}. A troca vale na próxima vez que você abrir.`
     + (ruim && g.modo !== 'principal' ? ` ⚠️ O Concorde voltou pra principal sozinho: ${g.motivo}. Escolha "Automática" pra tentar de novo.` : '');
 }
+// v55: o registro começa a gravar quando se sabe com que programa a página está falando
+isExeP.then(async exe => {
+  reg('app', `aberto: v${APP_VERSION}, ${exe ? 'programa ' + launcherV : 'navegador'}, ${navigator.userAgent.match(/Edg\/\d+|Firefox\/\d+/)?.[0] || navigator.userAgent.match(/Chrome\/\d+/)?.[0] || '?'}, ${navigator.hardwareConcurrency || '?'} núcleos, relay ${turnOn ? 'sim' : 'não'}`);
+  setTimeout(() => reg('app', 'placa de vídeo do app: ' + (gpuNome().replace(/^ANGLE \([^,]*, |\s*\(0x.*$/g, '') || '?')), 5000);
+  regPronto = exe && launcherV >= 25; $('btnRegPasta').hidden = !regPronto; regGrava();
+});
 isExeP.then(async exe => {
   if (!exe || !(await gpuApi()) || gpuInfo.uso !== 'embutida' || gpuInfo.prova === 'ok') return;
   setTimeout(() => { // abriu e continuou de pé: confirma. Se o vídeo caiu pro modo por programa, não serve
@@ -6703,9 +6829,16 @@ function liveControl(outs, now) {
     else { m._liso = null; m._aperto = false; }
     if (!usaDegrau(m)) m._lad = null;
     else ladDecide(m._lad || (m._lad = { i: 0, bad: 0, good: 0, at: now, upAt: 0, wait: 10000, why: '' }),
-      { fps: f.o.framesPerSecond || 0, src: f.o._src || 0, target: q.fps, cpu: f.o.qualityLimitationReason === 'cpu' || limitOf(o, f.net * 1000, m) === 'pc', tight: !!f.s.tight, qp,
+      { fps: f.o.framesPerSecond || 0, src: f.o._src || 0, target: q.fps, cpu: f.o.qualityLimitationReason === 'cpu' || limitOf(o, f.net * 1000, m) === 'pc', tight: !!f.s.tight, qp, pouco: poucoSai(o, f.sent),
         capKbps: cap, fullKbps: q.kbps, srcH, age: f.age }, now);
     if (m.screenOut) { applyVideo(m.screenOut); syncCeil(m, now); }
+  }
+  { // v55: a placa aguenta as repetidas?
+    const era = liveAp.on, pior = Math.max(0, ...outs.map(([m]) => m._encMs || 0)), ap = apertoDecide(liveAp, pior, now), tr = screen?.getVideoTracks()[0];
+    if (ap !== era) {
+      (tr?._nat || tr?._metro)?.aperta?.(ap); for (const f of fl) if (f.m._lad) { f.m._lad.at = now; f.m._lad.bad = 0; } // o degrau espera assentar
+      reg('live', ap ? `a placa está sem folga (${Math.round(pior)} ms por quadro): parei de repetir imagem pra completar os 60, só vão as novas` : 'a placa folgou: a live volta a completar os 60');
+    }
   }
   gpuVigia(outs); // v54
 }
@@ -7097,38 +7230,41 @@ function pickVideoSource(srcs) {
 // v54: roda no worker. Na página, cada travadinha dela (redesenhar a lista de amigos, guardar a cópia da conta) atrasava ou jogava
 // fora quadros da live: medido em 23/12/2026 com 150 ms de travada por segundo, 60 → 51 fps e a variação entre quadros de 4 pra 17 ms.
 // wr = por onde os quadros entram na trilha; c = contas { n, skip, skipBusy, folga }; mudou = avisa que as contas mudaram
-function natPacer(wr, c, mudou) {
+// v55: METRÔNOMO. A live sai sempre no fps da qualidade (60), sem acompanhar a tela: em cada vez do relógio vai o quadro novo ou, se não
+// chegou nenhum (jogo abaixo de 60, tela parada), a última imagem de novo. Quem assiste recebe um fluxo constante. A imagem repetida quase
+// não gasta internet. c.n = quadros novos de verdade, c.rep = repetidos, c.sai = tudo que foi pra live. porSeg() = o fps da live.
+function natPacer(wr, c, mudou, porSeg) {
   const fila = [], atr = []; // atr = atraso de chegada (agora − hora da captura) dos últimos ~1,5 s
   let base = null, timer = 0, fim = false;
-  // imagem parada (filme em pausa, documento): o Windows só entrega quadro quando algo muda, e quem entrava na live ficava no preto até
-  // alguma coisa se mexer. Repete a última imagem 1 vez por segundo, igual a captura do navegador faz. A hora segue a mesma régua dos
-  // quadros normais: com 50 ms de margem, quem assiste ficava com até 270 ms de atraso quando a imagem voltava a se mexer (medido).
-  let ult = null, ultEm = 0, ultT = 0;
-  const repete = setInterval(async () => {
-    const now = performance.now(), u = ult;
-    if (fim || !u || fila.length || now - ultEm < 1000 || (wr.desiredSize !== null && wr.desiredSize <= 0)) return;
-    ultEm = now;
+  let ult = null, ultT = -1, apertado = false; // última imagem, a hora do último quadro que saiu, e se a placa está sem folga (ver apertoDecide)
+  const cheio = () => wr.desiredSize !== null && wr.desiredSize <= 0; // a live ainda não pegou o anterior
+  const manda = f => { ultT = f.timestamp; c.sai++; wr.write(f).catch(() => { try { f.close(); } catch {} }); };
+  const repete = async vez => {
+    const u = ult;
     try {
-      const b = new ArrayBuffer(u.allocationSize()); await u.copyTo(b);
-      if (fim || u !== ult || fila.length) return; // chegou imagem nova enquanto copiava: a velha não vai
       // remonta do zero: trocar só a hora (new VideoFrame(u, { timestamp })) não vale no worker: a hora nova se perde no caminho
       // até a trilha, e a live com limite de fps joga fora quadro com a mesma hora
-      const f = new VideoFrame(b, { format: u.format, codedWidth: u.codedWidth, codedHeight: u.codedHeight, colorSpace: u.colorSpace, transfer: [b],
-        timestamp: ultT = Math.round(Math.max(ultT + 1000, (now - base) * 1000)) });
-      wr.write(f).catch(() => { try { f.close(); } catch {} }); c.n++; mudou();
+      const o = { format: u.format, codedWidth: u.codedWidth, codedHeight: u.codedHeight, colorSpace: u.colorSpace, timestamp: vez }, b = new ArrayBuffer(u.allocationSize());
+      await u.copyTo(b);
+      if (fim || ultT >= vez || cheio()) return; // enquanto copiava já saiu quadro mais novo: a imagem velha não vai depois dele
+      manda(new VideoFrame(b, { ...o, transfer: [b] })); c.rep++;
     } catch {}
-  }, 250);
-  const solta = () => {
+  };
+  const bate = () => {
     clearTimeout(timer); timer = 0;
-    const now = performance.now();
-    while (fila.length && fila[0].timestamp / 1000 + base <= now + 1) {
+    if (fim || base === null) return;
+    const per = 1e6 / porSeg(), vez = Math.round(Math.floor((performance.now() + 1 - base) * 1000 / per + 1e-6) * per); // a vez de agora, na mesma grade do stamp()
+    let foi = false;
+    while (fila.length && fila[0].timestamp <= vez + per / 4) {
       const f = fila.shift();
-      if (fim || (wr.desiredSize !== null && wr.desiredSize <= 0)) { f.close(); c.skip++; c.skipBusy++; continue; } // a live ainda não pegou o anterior
-      ult?.close(); ult = f.clone(); ultEm = now; ultT = f.timestamp;
-      wr.write(f).catch(() => { try { f.close(); } catch {} }); c.n++;
+      if (cheio()) { f.close(); c.skip++; c.skipBusy++; continue; }
+      ult?.close(); ult = f.clone(); c.n++;
+      if (f.timestamp <= ultT) f.close(); // chegou depois da vez dele (já saiu uma repetida): esta imagem vai na próxima
+      else { manda(f); foi = true; }
     }
+    if (!foi && ult && ultT < vez - per * (apertado ? 2.5 : 0.5) && !cheio()) repete(vez); // apertado: só com 3 vezes seguidas sem imagem nova
     mudou();
-    if (fila.length) timer = setTimeout(solta, Math.max(0, fila[0].timestamp / 1000 + base - performance.now()));
+    timer = setTimeout(bate, Math.max(1, (vez + per) / 1000 + base - performance.now()));
   };
   return {
     chega(f) {
@@ -7144,9 +7280,10 @@ function natPacer(wr, c, mudou) {
       c.folga = Math.round(base - mn); // quanto o quadro mais rápido espera (aparece no diagnóstico)
       fila.push(f);
       while (fila.length > 6) { fila.shift().close(); c.skip++; } // não deixa acumular atraso
-      if (!timer || fila[0].timestamp / 1000 + base <= now) solta(); // o quadro que chega também empurra a fila, se o relógio atrasar
+      if (!timer || fila[0].timestamp / 1000 + base <= now) bate(); // o quadro que chega também empurra a fila, se o relógio atrasar
     },
-    para() { fim = true; clearTimeout(timer); clearInterval(repete); timer = 0; while (fila.length) fila.shift().close(); ult?.close(); ult = null; },
+    aperta(v) { apertado = !!v; },
+    para() { fim = true; clearTimeout(timer); timer = 0; while (fila.length) fila.shift().close(); ult?.close(); ult = null; },
   };
 }
 // v50: o recebimento dos quadros roda numa linha separada (worker): a página do app tem outras tarefas e, no meio delas,
@@ -7155,7 +7292,7 @@ function natPacer(wr, c, mudou) {
 const NAT_WORKER = `let ws = null, per = 1e6 / 60, last = -1, ritmo = null, parou = false;
 ${natPacer}
 ${ligaPrograma}
-const contas = { n: 0, skip: 0, skipBusy: 0, folga: 0 };
+const contas = { n: 0, rep: 0, sai: 0, skip: 0, skipBusy: 0, folga: 0 };
 // hora do quadro: a da captura (vem do programa), não a da chegada, e encaixada numa grade de 1/fps. O WebRTC descarta
 // quadro que parece adiantado; a tela entrega quadros nos tiques do monitor (144 Hz: 13,9 e 20,8 ms) e sem a grade ele
 // jogava fora ~3 por segundo
@@ -7163,7 +7300,8 @@ const stamp = ms => { let t = Math.round(ms * 1000 / per) * per; if (t <= last) 
 const setFps = f => { if (f > 0) per = 1e6 / f; };
 onmessage = e => {
   const m = e.data;
-  if (m.saida) ritmo = natPacer(m.saida.getWriter(), contas, () => postMessage({ t: 'n', c: contas }));
+  if ('aperto' in m) ritmo?.aperta(m.aperto);
+  else if (m.saida) ritmo = natPacer(m.saida.getWriter(), contas, () => postMessage({ t: 'n', c: contas }), () => 1e6 / per);
   else if (m.open && !parou) {
     setFps(+new URL(m.open).searchParams.get('fps'));
     ws = ligaPrograma(m.open, m.reserva, { open: d => postMessage({ t: 'open', d }), error: () => postMessage({ t: 'err' }),
@@ -7180,6 +7318,55 @@ onmessage = e => {
   } else if (m.send && ws && ws.readyState === 1) { try { setFps(JSON.parse(m.send).fps); } catch {} ws.send(m.send); }
   else if (m.close) { parou = true; ws?.close(); }
 };`;
+// v55: o mesmo metrônomo pra captura do NAVEGADOR (site, Windows 10 ou captura do Concorde desligada), que acompanha a tela: 48 fps num
+// monitor de 144 Hz, 1 com a imagem parada. Cada quadro é copiado e ganha a hora da vez dele. Não deu (navegador antigo): devolve null e a live
+// segue como era.
+const METRO_WORKER = `let per = 1e6 / 60, last = -1, ritmo = null, base = null;
+${natPacer}
+const contas = { n: 0, rep: 0, sai: 0, skip: 0, skipBusy: 0, folga: 0 };
+const stamp = us => { let t = Math.round(us / per) * per; if (t <= last) t = last + per; last = t; return Math.round(t); };
+onmessage = async e => {
+  const m = e.data; if ('aperto' in m) return ritmo?.aperta(m.aperto); if (m.fps) { per = 1e6 / m.fps; return; } if (!m.entra) return;
+  per = 1e6 / m.q; ritmo = natPacer(m.sai.getWriter(), contas, () => postMessage({ c: contas }), () => 1e6 / per);
+  const r = m.entra.getReader(); let ab = null;
+  try {
+    for (;;) {
+      const { value: f, done } = await r.read(); if (done) break; ab = f;
+      if (base === null) base = performance.now() * 1000 - f.timestamp; // a hora do navegador, no relógio daqui
+      const us = f.timestamp + base; if (last + per > us + per * 1.5) { f.close(); contas.skip++; continue; } // tela mais rápida que a live: pula. Dois quase juntos: o segundo vai na próxima vez
+      const v = f.visibleRect, b = new ArrayBuffer(f.allocationSize()), o = { format: f.format, codedWidth: v.width, codedHeight: v.height, colorSpace: f.colorSpace, layout: await f.copyTo(b), transfer: [b] };
+      f.close();
+      const q = new VideoFrame(b, { ...o, timestamp: stamp(us) }); if (!contas.w) postMessage({ ok: 1 }); contas.w = v.width; contas.h = v.height; ritmo.chega(q);
+    }
+  } catch (err) { try { ab?.close(); } catch {} postMessage({ erro: String(err) }); }
+  ritmo.para(); postMessage({ fim: 1 });
+};`;
+let metroOn = true; // desligar no console compara com a captura pura do navegador
+function cravaNavegador(orig, q) {
+  return new Promise(resolve => {
+    let wk = null, gen = null, para = null, pronto = false, copia = null; const c = { n: 0, rep: 0, sai: 0, skip: 0, skipBusy: 0, folga: 0 };
+    const desiste = e => { if (pronto) return; pronto = true; clearTimeout(to); logErr('metrônomo', e); try { wk?.terminate(); copia?.stop(); para?.(); } catch {} resolve(null); }; // só o que é daqui: a captura original segue, a live vai por ela
+    const to = setTimeout(() => desiste('nenhum quadro em 4 s'), 4000);
+    try {
+      if (typeof MediaStreamTrackProcessor !== 'function' || typeof MediaStreamTrackGenerator !== 'function') return desiste('o navegador não tem');
+      wk = new Worker(URL.createObjectURL(new Blob([METRO_WORKER], { type: 'text/javascript' }))); copia = orig.clone(); gen = new MediaStreamTrackGenerator({ kind: 'video' });
+      const entra = new MediaStreamTrackProcessor({ track: copia, maxBufferSize: 3 }).readable; para = gen.stop.bind(gen);
+      wk.onerror = e => desiste(e.message);
+      wk.onmessage = ({ data: m }) => {
+        if (m.c) Object.assign(c, m.c); else if (m.erro) { if (pronto) logErr('metrônomo', m.erro); desiste(m.erro); }
+        else if (m.ok && !pronto) { pronto = true; clearTimeout(to); resolve(gen); }
+        else if (m.fim && pronto) { setTimeout(() => wk.terminate(), 500); if (screen?.getVideoTracks()[0] === gen) gen.onended?.(); }
+      };
+      gen._metro = c; c.aperta = v => wk.postMessage({ aperto: v });
+      Object.defineProperty(gen, 'stop', { value: () => { para(); copia.stop(); orig.stop(); setTimeout(() => wk.terminate(), 1000); } });
+      Object.defineProperty(gen, 'getSettings', { value: () => ({ ...orig.getSettings(), ...(c.w ? { width: c.w, height: c.h } : {}) }) });
+      Object.defineProperty(gen, 'stats', { get: () => ({ totalFrames: c.sai, novos: c.n }) });
+      Object.defineProperty(gen, 'applyConstraints', { value: async k => { const f = k?.frameRate?.max || k?.frameRate?.ideal; if (f) wk.postMessage({ fps: f }); await Promise.all([orig.applyConstraints(k), copia.applyConstraints(k)]); } });
+      orig.addEventListener('ended', () => { if (screen?.getVideoTracks()[0] === gen) gen.onended?.(); });
+      wk.postMessage({ entra, sai: gen.writable, q: q.fps }, [entra, gen.writable]);
+    } catch (e) { desiste(e); }
+  });
+}
 // abre a captura no programa e devolve uma MediaStream com a trilha de vídeo que recebe os quadros (ou dá erro)
 function nativeStream(src, q) {
   return new Promise((resolve, reject) => {
@@ -7191,10 +7378,10 @@ function nativeStream(src, q) {
       close: () => { if (open === 3) return; wk.postMessage({ close: 1 }); setTimeout(() => wk.terminate(), 1500); },
     };
     const gen = new MediaStreamTrackGenerator({ kind: 'video' });
-    const nat = { ws, w: 0, h: 0, n: 0, skip: 0, skipBusy: 0, folga: 0, fps: q.fps, kind: src.kind, err: '', modo: 'worker', via: '?' };
+    const nat = { ws, w: 0, h: 0, n: 0, rep: 0, sai: 0, skip: 0, skipBusy: 0, folga: 0, fps: q.fps, kind: src.kind, err: '', modo: 'worker', via: '?' };
     let ritmo = null; // v54: só existe quando os quadros ainda passam pela página (navegador que não deixa a trilha ir pro worker)
     try { wk.postMessage({ saida: gen.writable }, [gen.writable]); }
-    catch (e) { logErr('captura própria', 'ritmo na página: ' + (e?.message || e)); nat.modo = 'página'; ritmo = natPacer(gen.writable.getWriter(), nat, () => {}); }
+    catch (e) { logErr('captura própria', 'ritmo na página: ' + (e?.message || e)); nat.modo = 'página'; ritmo = natPacer(gen.writable.getWriter(), nat, () => {}, () => nat.fps || 60); }
     let ready = false;
     const fail = msg => { if (ready) return; ready = true; clearTimeout(to); try { ws.close(); } catch {} gen.stop(); reject(new Error(msg)); };
     const to = setTimeout(() => fail('o programa não respondeu'), 8000);
@@ -7224,9 +7411,9 @@ function nativeStream(src, q) {
     const cam = `/api/capture?src=${encodeURIComponent(src.id)}&w=${q.w}&h=${q.h}&fps=${q.fps}`, velha = `ws://${location.host}${cam}`;
     diretoUrl(cam).then(nova => wk.postMessage({ open: nova || velha, reserva: nova && velha })); // v54
     // a trilha se comporta como a do navegador pro resto do app: tamanho, fps entregue e troca de qualidade
-    gen._nat = nat;
+    gen._nat = nat; nat.aperta = v => { wk.postMessage({ aperto: v }); ritmo?.aperta(v); }; // v55
     Object.defineProperty(gen, 'getSettings', { value: () => ({ width: nat.w, height: nat.h, frameRate: nat.fps, displaySurface: nat.kind, deviceId: 'concorde:' + src.id }) });
-    Object.defineProperty(gen, 'stats', { get: () => ({ totalFrames: nat.n }) });
+    Object.defineProperty(gen, 'stats', { get: () => ({ totalFrames: nat.sai, novos: nat.n }) });
     Object.defineProperty(gen, 'applyConstraints', { value: async c => {
       const w = c?.width?.ideal, h = c?.height?.ideal, f = c?.frameRate?.max || c?.frameRate?.ideal;
       if (f) nat.fps = f;
@@ -7243,7 +7430,7 @@ async function beginShare(audioSrc, natSrc) {
   let nat = null;
   if (natSrc) {
     try { nat = await nativeStream(natSrc, q); }
-    catch (e) { toast(`A captura do Concorde não deu (${e.message}). Usando a do navegador.`, 6000); }
+    catch (e) { logErr('captura do Concorde', e); toast(`A captura do Concorde não deu (${e.message}). Usando a do navegador.`, 6000); }
   }
   try {
     const got = nat || await navigator.mediaDevices.getDisplayMedia({
@@ -7260,11 +7447,14 @@ async function beginShare(audioSrc, natSrc) {
       monitorTypeSurfaces: 'include',
     });
     if (!room) { got.getTracks().forEach(t => t.stop()); try { got.getVideoTracks()[0]?._nat?.ws.close(); } catch {} toast('Você saiu da call: a live não começou.'); return; } // v54
+    let vai = got; // v55
+    if (!nat && metroOn) { const g = await cravaNavegador(got.getVideoTracks()[0], q); if (g) vai = new MediaStream([g, ...got.getAudioTracks()]); if (!room) { vai.getTracks().forEach(t => t.stop()); toast('Você saiu da call: a live não começou.'); return; } }
     if (old && screen === old) stopShare(); // estava com a câmera ligada: troca pela tela
-    screen = got;
+    screen = vai;
   } catch { toast('Compartilhamento cancelado.'); return; }
+  regLive.t0 = Date.now(); regLive.at = 0; reg('live', `começou: ${qName($('quality').value)}, modo ${liveMode()}, ${{ monitor: 'tela inteira', window: 'janela', browser: 'aba' }[screen.getVideoTracks()[0]?.getSettings().displaySurface] || '?'}, captura do ${nat ? 'Concorde' : 'navegador'}, som ${audioSrc === null ? 'não' : audioSrc === 'system' ? 'do PC' : 'de um programa'}`); // v55
   screenKind = 'screen'; lowCapTicks = 0; lowCapWarned = false; lowNetTicks = 0; lowNetWarned = false;
-  tierQ = ''; tierUpAt = 0; Object.assign(liveBud, { total: 0, holdUntil: 0, hold: 10000, ceil: 0, cutAt: 0 }); // v45: live nova, controle zerado
+  tierQ = ''; tierUpAt = 0; Object.assign(liveAp, { on: false, ok: 0, off: 0, wait: 10000 }); Object.assign(liveBud, { total: 0, holdUntil: 0, hold: 10000, ceil: 0, cutAt: 0 }); // v45: live nova, controle zerado
   if (audioSrc && typeof audioSrc.pid === 'number') {
     const s = screen; let som = null;
     try { som = await appAudioTrack(audioSrc.pid, audioSrc.name); } catch (e) { logErr('som do programa', e); }
@@ -7278,7 +7468,7 @@ async function beginShare(audioSrc, natSrc) {
   screen.getAudioTracks().forEach(t => { t.enabled = $('shareAudio').checked; t.contentHint = 'music'; });
   const vt = screen.getVideoTracks()[0];
   vt.contentHint = hintFor(q);
-  vt.onended = stopShare;
+  vt.onended = () => { reg('live', 'a captura acabou sozinha (janela fechada ou Windows parou)'); stopShare(); }; // v55
   showScreen('me', screen);
   // avisa que está ao vivo; a tela vai pra quem clicar em "Assistir transmissão"
   for (const m of members.values()) { m.watching = false; if (m.screenOut) { try { m.screenOut.close(); } catch {} m.screenOut = null; } }
@@ -7292,6 +7482,7 @@ async function beginShare(audioSrc, natSrc) {
 
 function stopShare() {
   if (!screen) return;
+  if (screenKind === 'cam') reg('live', 'câmera desligada'); else reg('live', 'parou depois de ' + Math.round((Date.now() - (regLive.t0 || Date.now())) / 1000) + ' s'); regLive.t0 = 0; // v55
   screenKind === 'cam' ? SND.camOff() : SND.streamStop();
   const nv = screen.getVideoTracks()[0]?._nat; // v49: captura própria: avisa o programa que acabou
   screen.getTracks().forEach(t => t.stop());
@@ -7313,6 +7504,7 @@ $('shareAudio').checked = load('shareAudio', true);
 $('shareAudio').onchange = () => {
   const on = $('shareAudio').checked;
   save('shareAudio', on);
+  updateButtons(); // v55: o aviso "Live sem som" acompanha, por qualquer um dos botões
   if (!screen) return;
   if (on && !screen.getAudioTracks().length) return toast('Essa transmissão começou sem som. Pare e compartilhe de novo escolhendo "Tela inteira".');
   screen.getAudioTracks().forEach(t => t.enabled = on);
@@ -7422,7 +7614,11 @@ function limitOf(o, avail, m) {
 }
 // v54: com 2 ou mais assistindo, se alguém recebe a parte cheia, o meu upload está bom: quem está apertado é a internet DAQUELA pessoa
 // ('dela'). Antes a culpa ia sempre pro upload de quem transmite, com aviso pra baixar a qualidade de todo mundo
-const whyOf = (o, avail, m, outs) => { const r = limitOf(o, avail, m);
+// v55: "muito movimento" quer dizer que os Mbps da qualidade encheram. Saindo menos da metade deles, com a internet livre, quem parou foi a placa
+// (medido em 24/12/2026: a placa presa por 2 s, 0 fps e 1 Mbps de 8, e o app culpava o movimento)
+const poucoSai = (o, kbps) => kbps > 0 && kbps < capKbps(effQ()) * 0.5 && o.qualityLimitationReason !== 'bandwidth';
+const whyOf = (o, avail, m, outs) => { let r = limitOf(o, avail, m);
+  if (r === 'peso' && poucoSai(o, outs.find(x => x[1] === o)?.[2])) r = 'pc';
   return r === 'internet' && outs.length > 1 && outs.some(([, , , a]) => a && a / 1000 >= effQ().kbps * 0.85) ? 'dela' : r; };
 // o que caiu quando aperta, conforme a escolha de quem transmite
 const dropWord = () => livePrio() === 'fps' ? 'a resolução baixou pra manter o fps' : livePrio() === 'auto' ? 'a resolução desce um degrau pra segurar o fps'
@@ -7460,8 +7656,10 @@ function paintLiveInfo() {
   if (document.activeElement !== $('liQuality')) $('liQuality').value = $('quality').value;
   if (document.activeElement !== $('liPrio')) $('liPrio').value = liveMode();
   const capFps = Math.round(liveOut?.cap || screen.getVideoTracks()[0]?._capFps || 0); // v46 (B7): sem ninguém assistindo, o real (não o pedido)
+  const nvT = screen.getVideoTracks()[0]?._novoFps, nvFps = nvT === undefined ? undefined : Math.round(nvT); // v55
   $('liCap').textContent = `Seu PC está capturando ${s.width || '?'}×${s.height || '?'}${imgParada(capFps) ? ' (imagem parada agora)' : capFps ? ' a ' + capFps + 'fps' : ''}` + // v54
     (q.fps >= 60 && capFps > 5 && capFps < 50 ? ' (abaixo de 60: o jogo está usando a placa de vídeo inteira, limite o FPS do jogo)' : '') +
+    (nvFps !== undefined && capFps && nvFps < capFps - 4 ? nvFps <= 3 ? ' (imagem parada agora: repete a última)' : ` (o jogo ou a tela desenha ${nvFps} por segundo; o resto é repetido pra live não oscilar)` : '') + // v55
     `. Cada amigo pode receber até ${fmtMbps(capKbps(q))}.` +
     // v45: avisa quando o app mexeu na qualidade sozinho (número de pessoas assistindo ou upload no limite)
     (tierQ ? ` 👥 Com ${watchers()} pessoas assistindo, a live está em ${qName(tierQ)} (você escolheu ${qName($('quality').value)}).` : '') +
@@ -7512,11 +7710,40 @@ function paintLiveInfo() {
 // v46 (B7): quantos quadros por segundo a captura da tela entregou de verdade, pela estatística da própria trilha
 // (Edge e Chrome novos). Sem essa estatística o selo fica sem o número, em vez de mostrar um fps que pode não ser verdade.
 const imgParada = f => f > 0 && f <= 3; // v54: nada mudando na tela (filme em pausa, documento, jogo minimizado): sai 1 quadro por segundo
+// v55: a live no registro: um resumo a cada 10 s e uma linha na hora em que o fps cai (com o motivo que o app achou) ou volta
+const regLive = { t0: 0, at: 0, ruim: new Map(), vi: new Map() };
+const regMotivo = { internet: 'internet', dela: 'internet de quem assiste', peso: 'muito movimento pro Mbps da qualidade', pc: 'PC ou placa ocupados', placa: 'captura lenta' };
+function regManda(outs) {
+  const tr = screen?.getVideoTracks()[0], n = tr?._nat, alvo = effQ().fps, now = Date.now(), cheio = now - regLive.at >= 9500; if (cheio) regLive.at = now;
+  const cap = `captura ${Math.round(tr?._novoFps ?? tr?._capFps ?? 0)} novos/s, pra live ${Math.round(tr?._capFps || 0)}${n ? `, pulados ${n.skip}, folga ${n.folga} ms` : ''}`;
+  if (!outs.length) { if (cheio && now - (regLive.so || 0) > 60000) { regLive.so = now; reg('live', 'ninguém assistindo; ' + cap); } return; }
+  for (const [m, o, kbps, avail] of outs) {
+    const fps = Math.round(o.framesPerSecond || 0), ruim = now - regLive.t0 > 12000 && now - (m.screenOut?._at || 0) > 8000 && fps < alvo * 0.8, era = regLive.ruim.get(m.id);
+    const l = `${regPessoa(m.id)}: sai ${o.frameWidth}x${o.frameHeight} a ${fps} fps, ${(kbps / 1000).toFixed(1)} Mbps (internet mede ${avail ? (avail / 1e6).toFixed(1) : '?'}), ${Math.round(m._encMs || 0)} ms/quadro, codificador ${isHwEnc(o) ? 'da placa' : 'por programa'}, degrau ${m._lad?.i || 0}${m._lad?.i ? ' (' + (m._lad.why || '?') + ')' : ''}, ${cap}`;
+    if (ruim && !era) reg('live', 'CAIU: ' + l + '. Motivo: ' + (regMotivo[whyOf(o, avail, m, outs)] || (n && tr._capFps < alvo * 0.8 ? 'o PC não entrega os quadros a tempo' : 'não identificado')));
+    else if (!ruim && era) reg('live', 'voltou ao normal: ' + l); else if (cheio) reg('live', l);
+    if (ruim) regLive.ruim.set(m.id, 1); else regLive.ruim.delete(m.id);
+  }
+}
+async function regAssisto() { // a live que eu assisto
+  for (const m of members.values()) {
+    const pc = m.screenIn?.peerConnection; if (!pc) { regLive.vi.delete(m.id); continue; }
+    let v = null, rtt = null; (await pc.getStats().catch(() => new Map())).forEach(r => { if (r.type === 'inbound-rtp' && r.kind === 'video') v = r; if (r.type === 'candidate-pair' && r.nominated && r.state === 'succeeded') rtt = r.currentRoundTripTime; });
+    if (!v) continue;
+    const p = regLive.vi.get(m.id), a = { t: Date.now(), n: v.framesDecoded || 0, c: v.freezeCount || 0, d: v.totalFreezesDuration || 0, l: v.packetsLost || 0, r: v.packetsReceived || 0, b: v.bytesReceived || 0 }; regLive.vi.set(m.id, a);
+    if (!p || a.n < p.n) continue;
+    const s = (a.t - p.t) / 1000, ls = m.lstat, tot = a.r - p.r + a.l - p.l;
+    reg('assisto', `${regPessoa(m.id)}: chega ${v.frameWidth || '?'}x${v.frameHeight || '?'} a ${Math.round((a.n - p.n) / s)} fps, ${((a.b - p.b) * 8 / s / 1e6).toFixed(1)} Mbps, travou ${a.c - p.c}x (${(a.d - p.d).toFixed(1)} s), perda ${tot > 0 ? (100 * (a.l - p.l) / tot).toFixed(1) : 0}%, ping ${rtt == null ? '?' : Math.round(rtt * 1000)} ms` +
+      (ls ? `; quem transmite diz ${ls.w}x${ls.h} a ${ls.fps} fps${ls.why ? ', motivo: ' + (regMotivo[ls.why] || ls.why) : ''}` : ''));
+  }
+}
+setInterval(() => { if (room) regAssisto().catch(() => {}); }, 10000);
 function trackFps(tr) {
   const n = typeof tr?.stats?.totalFrames === 'number' ? tr.stats.totalFrames : null;
   if (n === null) return 0;
-  const now = performance.now(), p = tr._capN; tr._capN = { t: now, n };
-  if (p && now - p.t > 500) tr._capFps = Math.max(0, (n - p.n) * 1000 / (now - p.t));
+  const nv = tr.stats.novos ?? n; // v55: quantos eram imagem nova de verdade (o resto é repetido pelo metrônomo)
+  const now = performance.now(), p = tr._capN; tr._capN = { t: now, n, nv };
+  if (p && now - p.t > 500) { tr._capFps = Math.max(0, (n - p.n) * 1000 / (now - p.t)); tr._novoFps = Math.max(0, (nv - p.nv) * 1000 / (now - p.t)); }
   return tr._capFps || 0;
 }
 setInterval(async () => {
@@ -7552,7 +7779,7 @@ setInterval(async () => {
       }
       if (capReal) cap = capReal; // v54
       // v45: com as medidas na mão, o app ajusta a live: degrau pelo número de pessoas (L4), orçamento de upload (L2) e FPS estável (L3)
-      applyTier(); liveControl(outs, Date.now());
+      applyTier(); liveControl(outs, Date.now()); if (screen && screenKind === 'screen') regManda(outs); // v55
       liveOut = { cap, list: outs.map(([m, o, kbps, avail]) => ({ m, w: o.frameWidth, h: o.frameHeight, fps: o.framesPerSecond || 0, r: whyOf(o, avail, m, outs), kbps, avail,
         lad: m._lad?.i || 0, ladWhy: m._lad?.why || '' })) };
       if (worst) {
@@ -7730,7 +7957,11 @@ function updateButtons() {
   $('vbShare').classList.toggle('idle', !(screen && screenKind === 'screen'));
   $('vbShare').title = screen && screenKind === 'screen' ? 'Parar de compartilhar' : 'Compartilhar tela';
   $('vbSound').classList.toggle('off', !$('shareAudio').checked);
-  $('vbSound').title = $('shareAudio').checked ? 'Som da transmissão: ligado' : 'Som da transmissão: desligado';
+  $('vbSound').title = $('shareAudio').checked ? 'Som da live: ligado (clique corta o som pra quem assiste)' : 'Som da live: desligado (quem assiste não ouve nada)';
+  // v55: live no ar sem som: aviso vermelho pra quem transmite (o 🔊 antigo parecia o botão do próprio áudio)
+  const semTrilha = !!screen && !screen.getAudioTracks().length, muda = !!screen && screenKind === 'screen' && (semTrilha || !$('shareAudio').checked);
+  $('liveMuda').hidden = !muda;
+  if (muda) { $('liveMuda').textContent = semTrilha ? '🔇 Live sem som: começou assim' : '🔇 Live sem som. Clique pra ligar'; $('lbText').textContent = 'Você está transmitindo sem som'; }
   $('btnNs').classList.toggle('off', !voiceOpts().ns);
   $('btnNs').title = voiceOpts().ns ? 'Supressão de ruído: ligada' : 'Supressão de ruído: desligada';
   const st = $('meCode');
@@ -7749,6 +7980,7 @@ $('btnNs').onclick = () => {
 };
 $('vbShare').onclick = () => screen && screenKind === 'screen' ? stopShare() : startShare();
 $('vbCam').onclick = () => screen && screenKind === 'cam' ? stopShare() : startCam();
+$('liveMuda').onclick = () => { if (screen && !screen.getAudioTracks().length) return toast('Essa live começou sem som. Pare e comece de novo, escolhendo de onde vem o som.', 6000); $('shareAudio').checked = true; $('shareAudio').onchange(); }; // v55
 $('vbSound').onclick = () => { $('shareAudio').checked = !$('shareAudio').checked; $('shareAudio').onchange(); updateButtons(); };
 $('vbQual').onclick = e => popMenu(e, () => Object.entries({
   '1440p60': 'Quad HD 1440p 60fps (melhor pra 1 pessoa)', '1440p30': 'Quad HD 1440p 30fps', '1080p60': 'Full HD 1080p 60fps (até 3 pessoas)', '1080p30': 'Full HD 1080p 30fps', '720p60': '720p 60fps', '720p30': '720p 30fps (internet fraca)',
@@ -8243,6 +8475,7 @@ async function quickBackup() {
 }
 
 // liga o app só no fim, quando tudo acima já existe
+cartaoLink(); // v55
 if (typeof Peer === 'undefined') {
   // PC ligou e a internet ainda não voltou: tenta de novo sozinho
   document.body.innerHTML = '<div style="height:100%;display:grid;place-items:center;color:#b5bac1;font:16px Noto Sans,Segoe UI,sans-serif;text-align:center">Sem internet...<br>O Concorde tenta de novo sozinho.</div>';
