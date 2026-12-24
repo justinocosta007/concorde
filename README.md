@@ -1,4 +1,4 @@
-# Concorde
+# Controliso (antes: Concorde)
 
 Call de voz, transmissão de tela em até Quad HD 60 fps e chat com os amigos, parecido com o Discord.
 Tudo vai direto de PC pra PC (P2P, WebRTC): não tem servidor próprio guardando mensagens ou chamadas.
@@ -46,7 +46,7 @@ is manually approved. See the privacy policy below.
 ## Privacidade
 
 **Privacy policy:** this program will not transfer any information to other networked systems unless specifically
-requested by the user or the person installing or operating it. Concorde has no server of its own and the
+requested by the user or the person installing or operating it. Controliso has no server of its own and the
 developers receive no data from it: no telemetry, no ads, no analytics.
 
 O que sai do seu PC, e só para fazer o que você pediu:
@@ -70,7 +70,7 @@ Abrir junto com o Windows é opcional (pergunta na instalação e dá pra mudar 
 
 ## Desinstalar
 
-*Configurações do Windows → Aplicativos → Aplicativos instalados → Concorde → Desinstalar.*
+*Configurações do Windows → Aplicativos → Aplicativos instalados → Controliso → Desinstalar.*
 Os seus dados ficam em `%LOCALAPPDATA%\TelaCall`; apague essa pasta se quiser tirar tudo.
 
 ## Licença

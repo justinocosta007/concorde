@@ -7,8 +7,7 @@ $src = $PSScriptRoot
 $root = Split-Path $src
 Add-Type -AssemblyName System.Drawing
 
-# ícone: o avião Concorde visto de cima (branco), num quadrado azul arredondado
-# o mesmo desenho está no TelaCall.html (<symbol id="concordeJet">), numa caixa de 100x100 apontando pra cima
+# ícone: o crocodilo do Controliso (branco), num quadrado verde arredondado
 $size = 256
 $bmp = New-Object System.Drawing.Bitmap $size, $size
 $g = [System.Drawing.Graphics]::FromImage($bmp)
@@ -21,26 +20,25 @@ function RoundRect($x, $y, $w, $h, $r) {
   $p.CloseFigure(); return $p
 }
 $grad = New-Object System.Drawing.Drawing2D.LinearGradientBrush ([System.Drawing.PointF]::new(0, 0)), ([System.Drawing.PointF]::new($size, $size)),
-  ([System.Drawing.Color]::FromArgb(108, 121, 255)), ([System.Drawing.Color]::FromArgb(64, 72, 210))
+  ([System.Drawing.Color]::FromArgb(60, 196, 107)), ([System.Drawing.Color]::FromArgb(20, 120, 63))
 $g.FillPath($grad, (RoundRect 8 8 240 240 80))
-# asa delta "ogiva", bico comprido e os motores (dois de cada lado) aparecendo atrás da asa
-$jet = @(
-  @('L', 51.8, 9), @('L', 52.6, 20), @('L', 52.8, 32),
-  @('C', 53.6, 44, 55.5, 52, 58.5, 60), @('C', 63, 68, 69.5, 76, 71, 84),
-  @('L', 71.5, 89), @('L', 61.5, 89), @('L', 61.5, 94), @('L', 54.5, 94), @('L', 54.5, 89), @('L', 53, 89),
-  @('L', 52, 99), @('L', 48, 99), @('L', 47, 89),
-  @('L', 45.5, 89), @('L', 45.5, 94), @('L', 38.5, 94), @('L', 38.5, 89), @('L', 28.5, 89), @('L', 29, 84),
-  @('C', 30.5, 76, 37, 68, 41.5, 60), @('C', 44.5, 52, 46.4, 44, 47.2, 32),
-  @('L', 47.4, 20), @('L', 48.2, 9), @('L', 50, 2))
-$plane = New-Object System.Drawing.Drawing2D.GraphicsPath
-$cx = 50; $cy = 2
-foreach ($s in $jet) {
-  if ($s[0] -eq 'L') { $plane.AddLine($cx, $cy, $s[1], $s[2]); $cx = $s[1]; $cy = $s[2] }
-  else { $plane.AddBezier($cx, $cy, $s[1], $s[2], $s[3], $s[4], $s[5], $s[6]); $cx = $s[5]; $cy = $s[6] }
+# launcher 26: o desenho vem do próprio TelaCall.html (<path id="croco">): só comandos M, L, C e Z, com números absolutos
+$html = [System.IO.File]::ReadAllText("$root\TelaCall.html", [System.Text.Encoding]::UTF8)
+$achado = [regex]::Match($html, '<path id="croco"[^>]* d="([^"]+)"')
+if (-not $achado.Success) { throw 'não achei o desenho do crocodilo no TelaCall.html' }
+$plane = New-Object System.Drawing.Drawing2D.GraphicsPath   # preenchimento alternado: o olho fica vazado
+$inv = [System.Globalization.CultureInfo]::InvariantCulture; $cx = 0; $cy = 0
+foreach ($cmd in [regex]::Matches($achado.Groups[1].Value, '([MLCZ])([^MLCZ]*)')) {
+  $n = @($cmd.Groups[2].Value.Split(',') | Where-Object { $_ -ne '' } | ForEach-Object { [single]::Parse($_, $inv) })
+  switch ($cmd.Groups[1].Value) {
+    'M' { $plane.StartFigure(); $cx = $n[0]; $cy = $n[1] }
+    'L' { for ($k = 0; $k -lt $n.Count; $k += 2) { $plane.AddLine([single]$cx, [single]$cy, $n[$k], $n[$k + 1]); $cx = $n[$k]; $cy = $n[$k + 1] } }
+    'C' { for ($k = 0; $k -lt $n.Count; $k += 6) { $plane.AddBezier([single]$cx, [single]$cy, $n[$k], $n[$k + 1], $n[$k + 2], $n[$k + 3], $n[$k + 4], $n[$k + 5]); $cx = $n[$k + 4]; $cy = $n[$k + 5] } }
+    'Z' { $plane.CloseFigure() }
+  }
 }
-$plane.CloseFigure()
 $m = New-Object System.Drawing.Drawing2D.Matrix
-$m.Translate(128, 128); $m.Rotate(45); $m.Scale(2.3, 2.3); $m.Translate(-50, -52)   # voando pra cima e pra direita
+$m.Translate(128, 128); $m.Scale(1.95, 1.95); $m.Translate(-51, -51)
 $plane.Transform($m)
 $g.FillPath((New-Object System.Drawing.SolidBrush ([System.Drawing.Color]::White)), $plane)
 $g.Dispose()
@@ -61,7 +59,7 @@ $w.Write($png); $w.Flush()
 # - versão do app: "const APP_VERSION = N;" no TelaCall.html (aumente a cada atualização)
 # - versão do .exe: $LauncherVersion abaixo (aumente só quando mudar o Launcher.cs)
 # - endereço de onde os apps buscam a versão nova: fonte\update-url.txt (o link do GitHub Pages)
-$LauncherVersion = 25   # launcher 25 (v55): link de convite concorde:// abre o programa instalado
+$LauncherVersion = 26   # launcher 26 (v56): nome novo, Controliso, e o crocodilo
 $html = [System.IO.File]::ReadAllText("$root\TelaCall.html")
 if ($html -notmatch 'const APP_VERSION = (\d+);') { throw "TelaCall.html sem APP_VERSION" }
 $appVersion = [int]$Matches[1]
