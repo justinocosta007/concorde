@@ -164,7 +164,8 @@ static class Activity
                 else
                 {
                     var ms = new MemoryStream(); var buf = new byte[16384]; int n;
-                    while (ms.Length < 600000 && (n = s.Read(buf, 0, buf.Length)) > 0) ms.Write(buf, 0, n);
+                    var prazo = System.Diagnostics.Stopwatch.StartNew(); // launcher 24: 10 s no total (site que manda um pingo por vez prendia a prévia sem fim)
+                    while (ms.Length < 600000 && prazo.ElapsedMilliseconds < 10000 && (n = s.Read(buf, 0, buf.Length)) > 0) ms.Write(buf, 0, n);
                     string html = Encoding.UTF8.GetString(ms.ToArray());
                     string title = Meta(html, "og:title") ?? Meta(html, "twitter:title") ?? Tag(html, "title");
                     string desc = Meta(html, "og:description") ?? Meta(html, "twitter:description") ?? Meta(html, "description");
@@ -214,11 +215,15 @@ static class Activity
         if (b[0] == 100 && b[1] >= 64 && b[1] <= 127) return false; // CGNAT da operadora
         return true;
     }
+    // launcher 24: anda pela página uma vez só. Antes, numa página cheia de "<meta " sem fechar, a busca recomeçava até o fim em cada um:
+    // medido, 7 s com 72 KB (minutos com 600 KB, e são 10 buscas), com um núcleo do processador no talo, no programa que captura a live.
     static string Meta(string html, string key)
     {
-        foreach (Match m in Regex.Matches(html, @"<meta\s[^>]*>", RegexOptions.IgnoreCase))
+        for (int i = 0; (i = html.IndexOf("<meta", i, StringComparison.OrdinalIgnoreCase)) >= 0; )
         {
-            string t = m.Value;
+            int f = html.IndexOf('>', i); if (f < 0) break;
+            string t = html.Substring(i, Math.Min(f - i + 1, 20000)); i = f + 1;
+            if (!char.IsWhiteSpace(t[5])) continue;
             var k = Regex.Match(t, @"(?:property|name)\s*=\s*[""']([^""']+)[""']", RegexOptions.IgnoreCase);
             if (!k.Success || !k.Groups[1].Value.Equals(key, StringComparison.OrdinalIgnoreCase)) continue;
             var v = Regex.Match(t, @"content\s*=\s*(""([^""]*)""|'([^']*)')", RegexOptions.IgnoreCase);
@@ -228,7 +233,7 @@ static class Activity
     }
     static string Tag(string html, string tag)
     {
-        var m = Regex.Match(html, "<" + tag + @"[^>]*>([^<]{1,300})</" + tag + ">", RegexOptions.IgnoreCase);
+        var m = Regex.Match(html, "<" + tag + @"[^<>]*>([^<]{1,300})</" + tag + ">", RegexOptions.IgnoreCase); // launcher 24: para no próximo "<" (mesma razão)
         return m.Success ? WebUtility.HtmlDecode(m.Groups[1].Value).Trim() : null;
     }
     static string Cut(string s, int n) { return s == null ? null : s.Length > n ? s.Substring(0, n) + "…" : s; }

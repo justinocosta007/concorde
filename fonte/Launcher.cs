@@ -20,7 +20,7 @@ using Microsoft.Win32;
 
 static class Program
 {
-    const int Port = 47821; // porta fixa: mantém amigos e permissões salvos entre aberturas
+    internal const int Port = 47821; // porta fixa: mantém amigos e permissões salvos entre aberturas
     static readonly string Url = "http://localhost:" + Port + "/";
     const string RunKey = @"Software\Microsoft\Windows\CurrentVersion\Run";
     const string RunName = "Concorde";
@@ -264,7 +264,7 @@ static class Program
             var psi = new ProcessStartInfo(browser,
                 "--app=" + Url + " --user-data-dir=\"" + dataDir + "\" --no-first-run --no-default-browser-check --window-size=1280,800" +
                 " --autoplay-policy=no-user-gesture-required" +
-                " --disable-renderer-backgrounding --disable-background-timer-throttling");
+                " --disable-renderer-backgrounding --disable-background-timer-throttling" + GpuArgs());
             psi.UseShellExecute = false;
             Process.Start(psi);
             var bar = new Thread(HideShareBar); bar.IsBackground = true; bar.Start();
@@ -284,6 +284,103 @@ static class Program
             }
             listener.Stop();
         }
+    }
+
+    // ---------- launcher 24: em qual placa de vídeo o app roda ----------
+    // PC com duas placas (a do jogo e a embutida no processador): o app abre na EMBUTIDA e a principal fica livre pro jogo. É na placa
+    // do app que a live é codificada. Medido em 24/12/2026 com jogo pesado: na placa do jogo, ~250 ms por quadro; na embutida, 7 ms.
+    // Volta segura: a página confirma que abriu bem (prova=ok). Três aberturas sem confirmar, ou a página avisando que a embutida não
+    // dá conta (prova=ruim), e o Concorde volta sozinho pra principal. A pessoa também pode escolher nas configurações (modo=principal).
+    static readonly string GpuFile = Path.Combine(DataRoot, "placa.txt");
+    static readonly object gpuLock = new object();
+    static Placas.Placa gpuLeve, gpuForte;
+    static bool gpuEmbutida; // esta abertura pediu a embutida?
+    static string gpuModo = "auto", gpuProva = "0", gpuMotivo = "", gpuSalva = "";
+    static void GpuLe()
+    {
+        try
+        {
+            if (!File.Exists(GpuFile)) return;
+            foreach (string l in File.ReadAllLines(GpuFile, Encoding.UTF8))
+            {
+                int i = l.IndexOf('='); if (i < 1) continue;
+                string k = l.Substring(0, i), v = l.Substring(i + 1);
+                if (k == "modo") gpuModo = v == "principal" ? v : "auto";
+                else if (k == "prova" && Regex.IsMatch(v, "^(ok|ruim|[0-9])$")) gpuProva = v;
+                else if (k == "motivo") gpuMotivo = v;
+                else if (k == "placa") gpuSalva = v;
+            }
+        }
+        catch (Exception e) { Log("placa.txt: " + e.Message); }
+    }
+    static void GpuGrava()
+    {
+        try { SafeWrite(GpuFile, "modo=" + gpuModo + "\r\nprova=" + gpuProva + "\r\nmotivo=" + gpuMotivo + "\r\nplaca=" + gpuSalva + "\r\n"); }
+        catch (Exception e) { Log("placa.txt: " + e.Message); }
+    }
+    // o que vai a mais na linha de comando do navegador
+    static string GpuArgs()
+    {
+        try
+        {
+            if (!Placas.Duas(out gpuLeve, out gpuForte)) return "";
+            lock (gpuLock)
+            {
+                GpuLe();
+                if (gpuSalva != gpuLeve.Nome) { gpuSalva = gpuLeve.Nome; gpuProva = "0"; gpuMotivo = ""; } // primeira vez, ou a placa mudou: testa de novo
+                if (gpuModo == "principal" || gpuProva == "ruim") return "";
+                if (gpuProva != "ok")
+                {
+                    int n = int.Parse(gpuProva) + 1;
+                    if (n > 3)
+                    {
+                        gpuProva = "ruim"; gpuMotivo = "o app não confirmou que abriu bem na placa embutida"; GpuGrava();
+                        Log("placa do app: volta pra principal (" + gpuMotivo + ")");
+                        return "";
+                    }
+                    gpuProva = n.ToString(); GpuGrava();
+                }
+                gpuEmbutida = true;
+            }
+            Log("placa do app: embutida (" + gpuLeve.Nome + "); a principal (" + gpuForte.Nome + ") fica pro jogo");
+            return " --force_low_power_gpu";
+        }
+        catch (Exception e) { Log("placas de vídeo: " + e.Message); return ""; }
+    }
+    static void GpuMuda(string modo, string prova, string motivo)
+    {
+        lock (gpuLock)
+        {
+            if (gpuLeve == null) return;
+            if (modo == "principal") gpuModo = modo;
+            else if (modo == "auto") { gpuModo = modo; gpuMotivo = ""; if (gpuProva == "ruim") gpuProva = "0"; } // quer tentar de novo
+            else if (prova == "ok" && gpuEmbutida && gpuProva != "ruim") gpuProva = "ok";
+            else if (prova == "ruim" && gpuEmbutida)
+            {
+                motivo = Regex.Replace(motivo ?? "", @"[\r\n]+", " ");
+                gpuProva = "ruim"; gpuMotivo = motivo.Length > 160 ? motivo.Substring(0, 160) : motivo;
+                Log("placa do app: na próxima abertura volta pra principal (" + gpuMotivo + ")");
+            }
+            else return;
+            GpuGrava();
+        }
+    }
+    static string GpuJson()
+    {
+        lock (gpuLock)
+            return "{\"duas\":" + (gpuLeve != null ? "true" : "false") + ",\"embutida\":" + JsonEsc(gpuLeve != null ? gpuLeve.Nome : "") +
+                ",\"principal\":" + JsonEsc(gpuForte != null ? gpuForte.Nome : "") + ",\"modo\":\"" + gpuModo + "\",\"prova\":\"" + gpuProva +
+                "\",\"motivo\":" + JsonEsc(gpuMotivo) + ",\"uso\":\"" + (gpuEmbutida ? "embutida" : "principal") + "\"}";
+    }
+
+    // launcher 24: parâmetro do endereço que pode ter acento. O .NET lê os %C3%A3 no alfabeto antigo do Windows ("não" virava "nÃ£o"):
+    // a busca de jogo com acento não achava e a prévia de link com acento falhava.
+    static string Arg(HttpListenerContext c, string k)
+    {
+        string r = c.Request.RawUrl; int i = r.IndexOf('?');
+        if (i >= 0) foreach (string x in r.Substring(i + 1).Split('&'))
+            if (x.StartsWith(k + "=", StringComparison.Ordinal)) return Uri.UnescapeDataString(x.Substring(k.Length + 1).Replace('+', ' '));
+        return null;
     }
 
     // ---------- atualização ----------
@@ -539,7 +636,7 @@ static class Program
                             // a cópia do OneDrive, já criptografada com a senha pelo app
                             if (user != null && json.Length < 40000000 && IsEnvelope(json) && json.TrimEnd().EndsWith("}") && IsAccountOf(json, user))
                             {
-                                bool now = c.Request.QueryString["agora"] == "1";
+                                bool now = c.Request.QueryString["agora"] == "1", gravou = false;
                                 lock (backupLock)
                                 {
                                     try
@@ -550,11 +647,12 @@ static class Program
                                             SafeWrite(cu, json);
                                             // a conta.json da nuvem: só se for desta conta (ou não existir / for antiga sem proteção)
                                             if (!File.Exists(cloud) || IsAccountOf(ReadAcc(cloud), user) || !IsEnvelope(File.ReadAllText(cloud, Encoding.UTF8))) SafeWrite(cloud, json);
+                                            gravou = true;
                                         }
                                     }
                                     catch (Exception e) { Log("cópia do OneDrive falhou: " + e.Message); }
                                 }
-                                body = Encoding.UTF8.GetBytes("{\"ok\":true}");
+                                body = Encoding.UTF8.GetBytes("{\"ok\":true,\"gravou\":" + (gravou ? "true" : "false") + "}"); // launcher 24: pulou (menos de 10 min)? o app manda de novo depois
                             }
                             else body = Encoding.UTF8.GetBytes("{\"ok\":false}");
                         }
@@ -702,7 +800,7 @@ static class Program
                 {
                     // busca de jogos na loja da Steam (pra "Jogos que eu gosto" e "Lista de desejos")
                     string gid = c.Request.QueryString["img"];
-                    byte[] body = Encoding.UTF8.GetBytes(gid != null ? Activity.GameImage(gid) : Activity.SearchGames(c.Request.QueryString["q"]));
+                    byte[] body = Encoding.UTF8.GetBytes(gid != null ? Activity.GameImage(gid) : Activity.SearchGames(Arg(c, "q")));
                     c.Response.ContentType = "application/json; charset=utf-8";
                     c.Response.Headers["Cache-Control"] = "no-store";
                     c.Response.OutputStream.Write(body, 0, body.Length);
@@ -710,7 +808,7 @@ static class Program
                 else if (path == "/api/preview" && c.Request.Headers["X-TelaCall"] == "1")
                 {
                     // prévia de link (título, descrição, imagem), igual os cartões do Discord
-                    byte[] body = Encoding.UTF8.GetBytes(Activity.Preview(c.Request.QueryString["url"]));
+                    byte[] body = Encoding.UTF8.GetBytes(Activity.Preview(Arg(c, "url")));
                     c.Response.ContentType = "application/json; charset=utf-8";
                     c.Response.Headers["Cache-Control"] = "no-store";
                     c.Response.OutputStream.Write(body, 0, body.Length);
@@ -733,6 +831,23 @@ static class Program
                     // o botão dele na barra de tarefas pisca, igual o Discord. A página sozinha não consegue fazer isso.
                     ThreadPool.QueueUserWorkItem(_ => FlashApp());
                     c.Response.StatusCode = 204;
+                }
+                else if (path == "/api/direto" && c.Request.Headers["X-TelaCall"] == "1")
+                {
+                    // launcher 24: porta e senha da conexão direta da live (ver a classe Direto, no ScreenCapture.cs)
+                    byte[] body = Encoding.UTF8.GetBytes(Direto.Json());
+                    c.Response.ContentType = "application/json";
+                    c.Response.Headers["Cache-Control"] = "no-store";
+                    c.Response.OutputStream.Write(body, 0, body.Length);
+                }
+                else if (path == "/api/gpu" && c.Request.Headers["X-TelaCall"] == "1")
+                {
+                    // launcher 24: placa de vídeo do app. GET = como está; POST = a escolha da pessoa (modo) ou o resultado do teste (prova)
+                    if (c.Request.HttpMethod == "POST") GpuMuda(c.Request.QueryString["modo"], c.Request.QueryString["prova"], Arg(c, "motivo"));
+                    byte[] body = Encoding.UTF8.GetBytes(GpuJson());
+                    c.Response.ContentType = "application/json; charset=utf-8";
+                    c.Response.Headers["Cache-Control"] = "no-store";
+                    c.Response.OutputStream.Write(body, 0, body.Length);
                 }
                 else if (path == "/api/autostart" && c.Request.Headers["X-TelaCall"] == "1")
                 {
@@ -815,6 +930,10 @@ static class Program
     {
         System.Net.WebSockets.WebSocket ws;
         try { ws = c.AcceptWebSocketAsync(null).Result.WebSocket; } catch { return; }
+        StreamAppAudio(ws, pid);
+    }
+    internal static void StreamAppAudio(System.Net.WebSockets.WebSocket ws, int pid) // launcher 24: pela conexão do Windows ou pela direta
+    {
         var stop = new ManualResetEvent(false);
         var rx = new Thread(() =>
         {
