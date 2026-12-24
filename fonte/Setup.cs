@@ -154,6 +154,7 @@ static class Setup
             using (var o = File.Create(ico)) s.CopyTo(o);
         }
         catch { ico = Exe; }
+        Program.EsqueceLink(); // launcher 25: sem o .exe, concorde:// não teria quem atender
         if (ico != Exe) try { File.Delete(Exe); } catch { }   // não roda neste PC, só ocupa espaço
 
         Shortcut(startMenu, browser, args, ico);

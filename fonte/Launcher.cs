@@ -172,6 +172,66 @@ static class Program
             }
         }
         catch { }
+        if (!s.StartsWith("prévia de link")) Registro(new[] { DateTime.Now.ToString("HH:mm:ss.fff") + "  programa  " + Regex.Replace(s, @"[A-Za-z]:\\Users\\[^\\""']+", @"C:\Users\...") }); // o endereço do link não vai pro registro
+    }
+    // ---------- launcher 25: REGISTRO do que aconteceu (live, quedas, conexões, erros), pra entender um problema depois que ele passou ----------
+    // Um arquivo por dia em TelaCall\registro, só neste PC: 7 dias, no máximo 4 MB por dia. A página já manda sem nomes, mensagens, códigos nem IPs.
+    static readonly string RegDir = Path.Combine(DataRoot, "registro");
+    static readonly object regLock = new object();
+    static string regDia = "";
+    static void Registro(string[] linhas)
+    {
+        try
+        {
+            lock (regLock)
+            {
+                Directory.CreateDirectory(RegDir);
+                string dia = DateTime.Now.ToString("yyyy-MM-dd"), f = Path.Combine(RegDir, dia + ".txt");
+                if (dia != regDia)
+                {
+                    regDia = dia;
+                    foreach (string v in Directory.GetFiles(RegDir, "????-??-??.txt"))
+                    {
+                        DateTime d;
+                        if (DateTime.TryParseExact(Path.GetFileNameWithoutExtension(v), "yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.None, out d) && d < DateTime.Today.AddDays(-7)) try { File.Delete(v); } catch { }
+                    }
+                }
+                if (File.Exists(f) && new FileInfo(f).Length > 4 * 1024 * 1024) return;
+                var sb = new StringBuilder();
+                foreach (string l in linhas) { string x = Regex.Replace(l, @"[\x00-\x1f\x7f]+", " ").TrimEnd(); if (x.Length > 0) sb.Append(x.Length > 800 ? x.Substring(0, 800) : x).Append("\r\n"); }
+                File.AppendAllText(f, sb.ToString(), Encoding.UTF8);
+            }
+        }
+        catch { }
+    }
+    // o fim do registro (hoje e, se for pouco, ontem), pro botão "Copiar registro"
+    static string RegistroFim()
+    {
+        const int MAX = 120 * 1024;
+        string tudo = "";
+        lock (regLock)
+        {
+            if (!Directory.Exists(RegDir)) return "";
+            string[] l = Directory.GetFiles(RegDir, "????-??-??.txt"); Array.Sort(l);
+            for (int i = l.Length - 1; i >= 0 && i >= l.Length - 2 && tudo.Length < MAX; i--)
+                tudo = "=== " + Path.GetFileNameWithoutExtension(l[i]) + " ===\r\n" + File.ReadAllText(l[i], Encoding.UTF8) + tudo;
+        }
+        if (tudo.Length <= MAX) return tudo;
+        int p = tudo.IndexOf('\n', tudo.Length - MAX);
+        return "(só o final)\r\n" + tudo.Substring(p + 1);
+    }
+    // durante a live, a cada 10 s: quanto do PC está em uso (a causa mais comum de live ruim com jogo pesado)
+    [StructLayout(LayoutKind.Sequential)] struct MEMSTAT { public uint len, load; public ulong total, livre, a, b, c, d, e; }
+    [DllImport("kernel32.dll")] static extern bool GlobalMemoryStatusEx(ref MEMSTAT m);
+    [DllImport("kernel32.dll")] static extern bool GetSystemTimes(out long parado, out long nucleo, out long usuario);
+    static long cpuP, cpuT;
+    static void RegistraPc(bool primeira)
+    {
+        long p, k, u; if (!GetSystemTimes(out p, out k, out u)) return;
+        long t = k + u, dp = p - cpuP, dt = t - cpuT; cpuP = p; cpuT = t; // o tempo do núcleo já inclui o parado
+        if (primeira || dt <= 0) return;
+        var m = new MEMSTAT(); m.len = (uint)Marshal.SizeOf(typeof(MEMSTAT)); GlobalMemoryStatusEx(ref m);
+        Registro(new[] { DateTime.Now.ToString("HH:mm:ss.fff") + "  PC        processador " + (100 - 100 * dp / dt) + "%, memória livre " + (m.livre / 1073741824.0).ToString("0.0", System.Globalization.CultureInfo.InvariantCulture) + " de " + (m.total / 1073741824.0).ToString("0", System.Globalization.CultureInfo.InvariantCulture) + " GB" });
     }
     // página do app inteira? (versão lida e o arquivo termina em </html>; um arquivo cortado ao meio não passa)
     static bool ValidPage(byte[] b)
@@ -196,6 +256,12 @@ static class Program
     {
         // launcher 23 (C24): se o programa cair por um erro não tratado, o motivo fica no log (antes sumia sem rastro)
         AppDomain.CurrentDomain.UnhandledException += (s, e) => { try { Log("erro fatal: " + e.ExceptionObject); } catch { } };
+        // launcher 25: aberto por um link concorde://. Só o convite vale: o resto da linha de comando é ignorado (um site mal
+        // intencionado não consegue pôr "--desinstalar" ou "/silencioso" junto do link)
+        bool porLink = args.Length > 0 && args[0] == "--link";
+        string conv = porLink ? LeConvite(args.Length > 1 ? args[1] : null) : LeConvite(Environment.GetEnvironmentVariable(ConviteVar));
+        if (porLink) args = new string[0];
+        Environment.SetEnvironmentVariable(ConviteVar, null);
         if (Array.IndexOf(args, "--desinstalar") >= 0) { Uninstall(Array.IndexOf(args, "--silencioso") >= 0); return; }
         if (Setup.IsInstaller(args)) { Setup.Run(args); return; } // concorde-setup.exe: este mesmo arquivo instala
         bool startup = Array.IndexOf(args, "--startup") >= 0;
@@ -210,6 +276,7 @@ static class Program
             }
             if (!created)
             {
+                if (porLink && EntregaConvite(conv)) { MostraJanela(); return; } // launcher 25: o Concorde aberto recebe o convite
                 if (!startup) MessageBox.Show("O " + AppName + " já está aberto.", AppName, MessageBoxButtons.OK, MessageBoxIcon.Information);
                 return;
             }
@@ -217,6 +284,8 @@ static class Program
 
             // se o .exe mudou de pasta, a inicialização com o Windows passa a apontar pro lugar novo
             if (AutostartEnabled()) SetAutostart(true);
+            RegistraLink(); // launcher 25
+            GuardaConvite(conv);
 
             LoadHtml();
             // launcher 23 (C22): acabou de se atualizar: nesta abertura não troca o .exe de novo. Se o site anunciar um número
@@ -228,6 +297,7 @@ static class Program
                 mutex.ReleaseMutex();
                 var again = new ProcessStartInfo(Application.ExecutablePath, (startup ? "--startup " : "") + "--updated");
                 again.UseShellExecute = false;
+                if (conv != null) again.EnvironmentVariables[ConviteVar] = conv; // launcher 25: o convite não se perde na atualização
                 Process.Start(again);
                 return;
             }
@@ -283,8 +353,86 @@ static class Program
                 if (BrowserRunning(dataDir)) misses = 0; else misses++;
             }
             listener.Stop();
+            // launcher 25: o link chegou bem na hora em que a janela fechava: abre de novo com ele
+            string sobrou = ConviteRecente();
+            if (sobrou != null)
+            {
+                mutex.ReleaseMutex();
+                var de_novo = new ProcessStartInfo(Application.ExecutablePath, "--updated") { UseShellExecute = false };
+                de_novo.EnvironmentVariables[ConviteVar] = sobrou;
+                Process.Start(de_novo);
+            }
         }
     }
+
+    // ---------- launcher 25: link de convite que abre o programa ----------
+    // O site chama concorde://convite?c=CODIGO&k=CHAVE&r=RELAY. O Windows abre o Concorde.exe com --link "<endereço>". Aqui só passa
+    // o que tem exatamente esse formato; a página do app busca em /api/convite e entra no servidor.
+    const string Esquema = "concorde", ConviteVar = "CONCORDE_LINK";
+    static readonly object conviteLock = new object();
+    static string convite; static DateTime conviteEm;
+    static Match ConviteRx(string s)
+    {
+        return Regex.Match(s ?? "", @"\A" + Esquema + @"://convite/?\?c=([A-Z0-9]{6})(?:&k=([A-Z2-9]{16}))?(?:&r=([A-Za-z0-9_-]{1,1500}))?\z", RegexOptions.CultureInvariant);
+    }
+    static string LeConvite(string s) { return s != null && s.Length < 1700 && ConviteRx(s).Success ? s : null; }
+    static bool GuardaConvite(string s)
+    {
+        if (LeConvite(s) == null) return false;
+        lock (conviteLock) { convite = s; conviteEm = DateTime.UtcNow; }
+        return true;
+    }
+    static string ConviteRecente() { lock (conviteLock) return convite != null && (DateTime.UtcNow - conviteEm).TotalSeconds < 20 ? convite : null; }
+    // a página pegou: entrega uma vez só
+    static string ConviteJson()
+    {
+        string s; lock (conviteLock) { s = convite; convite = null; }
+        if (s == null) return "{}";
+        var m = ConviteRx(s);
+        return "{\"c\":\"" + m.Groups[1].Value + "\",\"k\":\"" + m.Groups[2].Value + "\",\"r\":\"" + m.Groups[3].Value + "\"}";
+    }
+    // o Concorde já está aberto: passa o convite pra ele (espera um pouco se ele ainda estiver ligando)
+    static bool EntregaConvite(string s)
+    {
+        if (s == null) return true; // link estranho: só mostra a janela
+        for (int i = 0; i < 8; i++)
+        {
+            try
+            {
+                var r = (System.Net.HttpWebRequest)WebRequest.Create(Url + "api/convite");
+                r.Method = "POST"; r.Proxy = null; r.Timeout = 4000; r.Headers["X-TelaCall"] = "1";
+                byte[] b = Encoding.ASCII.GetBytes(s); r.ContentLength = b.Length;
+                using (var o = r.GetRequestStream()) o.Write(b, 0, b.Length);
+                using (var a = (HttpWebResponse)r.GetResponse()) return a.StatusCode == HttpStatusCode.OK;
+            }
+            catch (WebException e) { if (e.Response != null) return false; Thread.Sleep(1000); }
+            catch { return false; }
+        }
+        return false;
+    }
+    static void MostraJanela()
+    {
+        for (int i = 0; i < 4; i++)
+        {
+            IntPtr h = JanelaDoApp(DataDir);
+            if (h != IntPtr.Zero) { if (IsIconic(h)) ShowWindow(h, 9); SetForegroundWindow(h); return; } // 9 = desfaz o minimizar
+            Thread.Sleep(700);
+        }
+    }
+    // registra concorde:// só pra este usuário do Windows (sem administrador); se o .exe mudou de pasta, aponta pro lugar novo
+    static void RegistraLink()
+    {
+        try
+        {
+            string cmd = "\"" + Application.ExecutablePath + "\" --link \"%1\"", raiz = @"Software\Classes\" + Esquema;
+            using (var k = Registry.CurrentUser.OpenSubKey(raiz + @"\shell\open\command")) if (k != null && (k.GetValue("") as string) == cmd) return;
+            using (var k = Registry.CurrentUser.CreateSubKey(raiz)) { k.SetValue("", "URL:Concorde"); k.SetValue("URL Protocol", ""); }
+            using (var k = Registry.CurrentUser.CreateSubKey(raiz + @"\DefaultIcon")) k.SetValue("", "\"" + Application.ExecutablePath + "\",0");
+            using (var k = Registry.CurrentUser.CreateSubKey(raiz + @"\shell\open\command")) k.SetValue("", cmd);
+        }
+        catch (Exception e) { Log("link concorde://: " + e.Message); }
+    }
+    public static void EsqueceLink() { try { Registry.CurrentUser.DeleteSubKeyTree(@"Software\Classes\" + Esquema, false); } catch { } }
 
     // ---------- launcher 24: em qual placa de vídeo o app roda ----------
     // PC com duas placas (a do jogo e a embutida no processador): o app abre na EMBUTIDA e a principal fica livre pro jogo. É na placa
@@ -832,6 +980,44 @@ static class Program
                     ThreadPool.QueueUserWorkItem(_ => FlashApp());
                     c.Response.StatusCode = 204;
                 }
+                else if (path == "/api/registro" && c.Request.Headers["X-TelaCall"] == "1")
+                {
+                    // launcher 25: POST = linhas pra gravar (ou abrir=1: mostra a pasta); GET = o final, pro "Copiar registro"
+                    if (c.Request.HttpMethod == "POST")
+                    {
+                        if (c.Request.QueryString["abrir"] == "1") { Directory.CreateDirectory(RegDir); Process.Start("explorer.exe", "\"" + RegDir + "\""); }
+                        else
+                        {
+                            if (c.Request.ContentLength64 <= 0 || c.Request.ContentLength64 > 512 * 1024) { c.Response.StatusCode = 400; c.Response.Close(); return; }
+                            using (var r = new StreamReader(c.Request.InputStream, Encoding.UTF8)) Registro(r.ReadToEnd().Split('\n'));
+                        }
+                        c.Response.StatusCode = 204;
+                    }
+                    else
+                    {
+                        byte[] body = Encoding.UTF8.GetBytes(RegistroFim());
+                        c.Response.ContentType = "text/plain; charset=utf-8";
+                        c.Response.Headers["Cache-Control"] = "no-store";
+                        c.Response.OutputStream.Write(body, 0, body.Length);
+                    }
+                }
+                else if (path == "/api/convite" && c.Request.Headers["X-TelaCall"] == "1")
+                {
+                    // launcher 25: POST = outro Concorde.exe, aberto pelo link, entrega o convite; GET = a página do app busca
+                    string resp;
+                    if (c.Request.HttpMethod == "POST")
+                    {
+                        string s = null;
+                        if (c.Request.ContentLength64 > 0 && c.Request.ContentLength64 < 1700) using (var r = new StreamReader(c.Request.InputStream, Encoding.ASCII)) s = r.ReadToEnd();
+                        if (!GuardaConvite(s)) { c.Response.StatusCode = 400; c.Response.Close(); return; }
+                        resp = "{\"ok\":true}";
+                    }
+                    else resp = ConviteJson();
+                    byte[] body = Encoding.UTF8.GetBytes(resp);
+                    c.Response.ContentType = "application/json";
+                    c.Response.Headers["Cache-Control"] = "no-store";
+                    c.Response.OutputStream.Write(body, 0, body.Length);
+                }
                 else if (path == "/api/direto" && c.Request.Headers["X-TelaCall"] == "1")
                 {
                     // launcher 24: porta e senha da conexão direta da live (ver a classe Direto, no ScreenCapture.cs)
@@ -897,6 +1083,7 @@ static class Program
         }
         foreach (var p in Process.GetProcessesByName("Concorde")) { if (p.Id != Process.GetCurrentProcess().Id) try { p.Kill(); } catch { } }
         SetAutostart(false);
+        EsqueceLink(); // launcher 25
         try { Registry.CurrentUser.DeleteSubKeyTree(@"Software\Microsoft\Windows\CurrentVersion\Uninstall\Concorde", false); } catch { }
         foreach (var lnk in new[] {
             Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Programs), "Concorde.lnk"),
@@ -1005,6 +1192,8 @@ static class Program
     [DllImport("user32.dll")] static extern bool EnumWindows(EnumWindowsProc cb, IntPtr lParam);
     [DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr h);
     [DllImport("user32.dll")] static extern bool ShowWindow(IntPtr h, int cmd);
+    [DllImport("user32.dll")] static extern bool IsIconic(IntPtr h);
+    [DllImport("user32.dll")] static extern bool SetForegroundWindow(IntPtr h);
     [DllImport("user32.dll")] static extern IntPtr GetWindow(IntPtr h, uint cmd);
     [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr h, out uint pid);
     delegate bool EnumWindowsProc(IntPtr h, IntPtr lParam);
@@ -1047,27 +1236,32 @@ static class Program
         for (int i = 0; i < 60; i++)
         {
             Thread.Sleep(500);
-            var pids = new System.Collections.Generic.HashSet<uint>();
-            try
-            {
-                using (var q = new ManagementObjectSearcher("SELECT ProcessId, CommandLine FROM Win32_Process WHERE Name='msedge.exe' OR Name='chrome.exe'"))
-                foreach (ManagementObject p in q.Get())
-                {
-                    var cmd = p["CommandLine"] as string;
-                    if (cmd != null && cmd.IndexOf(dataDir, StringComparison.OrdinalIgnoreCase) >= 0) pids.Add((uint)p["ProcessId"]);
-                }
-            }
-            catch { }
-            IntPtr found = IntPtr.Zero;
-            EnumWindows((h, l) =>
-            {
-                if (!IsWindowVisible(h) || GetWindow(h, 4) != IntPtr.Zero) return true; // 4 = tem dono (popup)
-                uint pid; GetWindowThreadProcessId(h, out pid);
-                if (pids.Contains(pid)) { found = h; return false; }
-                return true;
-            }, IntPtr.Zero);
+            IntPtr found = JanelaDoApp(dataDir);
             if (found != IntPtr.Zero) { Thread.Sleep(800); ShowWindow(found, 6); return; } // 6 = minimizar
         }
+    }
+    static IntPtr JanelaDoApp(string dataDir)
+    {
+        var pids = new System.Collections.Generic.HashSet<uint>();
+        try
+        {
+            using (var q = new ManagementObjectSearcher("SELECT ProcessId, CommandLine FROM Win32_Process WHERE Name='msedge.exe' OR Name='chrome.exe'"))
+            foreach (ManagementObject p in q.Get())
+            {
+                var cmd = p["CommandLine"] as string;
+                if (cmd != null && cmd.IndexOf(dataDir, StringComparison.OrdinalIgnoreCase) >= 0) pids.Add((uint)p["ProcessId"]);
+            }
+        }
+        catch { }
+        IntPtr found = IntPtr.Zero;
+        EnumWindows((h, l) =>
+        {
+            if (!IsWindowVisible(h) || GetWindow(h, 4) != IntPtr.Zero) return true; // 4 = tem dono (popup)
+            uint pid; GetWindowThreadProcessId(h, out pid);
+            if (pids.Contains(pid)) { found = h; return false; }
+            return true;
+        }, IntPtr.Zero);
+        return found;
     }
 
     static string FindBrowser()
@@ -1105,6 +1299,7 @@ static class Program
                 {
                     // na hora que a live começa e depois de 10 em 10 s: o Edge pode abrir processos novos no meio da live
                     if ((DateTime.UtcNow - lastScan).TotalSeconds < 10) continue;
+                    RegistraPc(lastScan == DateTime.MinValue); // launcher 25
                     lastScan = DateTime.UtcNow;
                     foreach (int pid in BrowserPids(DataDir))
                     {
