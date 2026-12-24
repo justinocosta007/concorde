@@ -13,8 +13,8 @@ using System.Threading;
 using System.Windows.Forms;
 using Microsoft.Win32;
 
-[assembly: AssemblyTitle("Controliso")]
-[assembly: AssemblyProduct("Controliso")]
+[assembly: AssemblyTitle("Concroliso")]
+[assembly: AssemblyProduct("Concroliso")]
 [assembly: AssemblyDescription("Call com amigos e compartilhar tela")]
 [assembly: AssemblyVersion("1.0.0.0")]
 
@@ -24,7 +24,7 @@ static class Program
     static readonly string Url = "http://localhost:" + Port + "/";
     const string RunKey = @"Software\Microsoft\Windows\CurrentVersion\Run";
     const string RunName = "Concorde";
-    const string AppName = "Controliso"; // launcher 26: nome novo. Por dentro tudo continua "Concorde" (pasta, registro, .exe, concorde://) pra ninguém perder nada
+    const string AppName = "Concroliso"; // launcher 26: nome novo. Por dentro tudo continua "Concorde" (pasta, registro, .exe, concorde://) pra ninguém perder nada
     static readonly string[] OldRunNames = { "Programa call dos liseiro", "TelaCall" }; // nomes antigos do app
     // os nomes internos (pasta de dados, porta) continuam "TelaCall" pra não perder amigos e mensagens já salvos
 
@@ -427,7 +427,7 @@ static class Program
         {
             string cmd = "\"" + Application.ExecutablePath + "\" --link \"%1\"", raiz = @"Software\Classes\" + Esquema;
             using (var k = Registry.CurrentUser.OpenSubKey(raiz + @"\shell\open\command")) if (k != null && (k.GetValue("") as string) == cmd) return;
-            using (var k = Registry.CurrentUser.CreateSubKey(raiz)) { k.SetValue("", "URL:Controliso"); k.SetValue("URL Protocol", ""); }
+            using (var k = Registry.CurrentUser.CreateSubKey(raiz)) { k.SetValue("", "URL:Concroliso"); k.SetValue("URL Protocol", ""); }
             using (var k = Registry.CurrentUser.CreateSubKey(raiz + @"\DefaultIcon")) k.SetValue("", "\"" + Application.ExecutablePath + "\",0");
             using (var k = Registry.CurrentUser.CreateSubKey(raiz + @"\shell\open\command")) k.SetValue("", cmd);
         }
@@ -1055,7 +1055,7 @@ static class Program
     // Amigos e mensagens (AppData\Local\TelaCall) ficam, caso instale de novo.
     static void Uninstall(bool quiet)
     {
-        if (!quiet && MessageBox.Show("Desinstalar o Controliso deste PC?\n\nSeus amigos e mensagens ficam guardados caso você instale de novo.",
+        if (!quiet && MessageBox.Show("Desinstalar o Concroliso deste PC?\n\nSeus amigos e mensagens ficam guardados caso você instale de novo.",
                 AppName, MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) return;
         // fecha a janela com calma (igual o X) pra não perder dados; força só se não fechar
         var browsers = new System.Collections.Generic.List<Process>();
@@ -1078,7 +1078,7 @@ static class Program
             while (DateTime.Now < until && open()) Thread.Sleep(250);
             if (!open()) break;
             if (quiet) { Log("desinstalar: janela não fechou, cancelado"); return; }
-            if (MessageBox.Show("A janela do Controliso ainda está aberta.\n\nFeche ela e clique em Tentar novamente.",
+            if (MessageBox.Show("A janela do Concroliso ainda está aberta.\n\nFeche ela e clique em Tentar novamente.",
                     AppName, MessageBoxButtons.RetryCancel, MessageBoxIcon.Warning) != DialogResult.Retry) return;
             foreach (var b in browsers) try { if (!b.HasExited && b.MainWindowHandle != IntPtr.Zero) b.CloseMainWindow(); } catch { }
         }
@@ -1086,9 +1086,9 @@ static class Program
         SetAutostart(false);
         EsqueceLink(); // launcher 25
         try { Registry.CurrentUser.DeleteSubKeyTree(@"Software\Microsoft\Windows\CurrentVersion\Uninstall\Concorde", false); } catch { }
-        foreach (var pasta in Setup.PastasDeAtalho) foreach (var n in new[] { "Controliso.lnk", "Concorde.lnk" }) // launcher 26: nome novo e o antigo
+        foreach (var pasta in Setup.PastasDeAtalho) foreach (var n in new[] { "Concroliso.lnk", "Controliso.lnk", "Concorde.lnk" }) // launcher 26: nome novo e o antigo
             try { File.Delete(Path.Combine(pasta, n)); } catch { }
-        if (!quiet) MessageBox.Show("O Controliso foi desinstalado.", AppName, MessageBoxButtons.OK, MessageBoxIcon.Information);
+        if (!quiet) MessageBox.Show("O Concroliso foi desinstalado.", AppName, MessageBoxButtons.OK, MessageBoxIcon.Information);
         // o .exe em uso não se apaga sozinho: pede pro Windows apagar a pasta logo depois que este programa fechar
         string dir = Path.GetDirectoryName(Application.ExecutablePath);
         if (dir.EndsWith(@"\Programs\Concorde", StringComparison.OrdinalIgnoreCase))

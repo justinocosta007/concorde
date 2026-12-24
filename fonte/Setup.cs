@@ -42,12 +42,12 @@ static class Setup
 
         var f = new Form
         {
-            Text = "Instalar Controliso", FormBorderStyle = FormBorderStyle.FixedDialog, MaximizeBox = false, MinimizeBox = false,
+            Text = "Instalar Concroliso", FormBorderStyle = FormBorderStyle.FixedDialog, MaximizeBox = false, MinimizeBox = false,
             StartPosition = FormStartPosition.CenterScreen, ClientSize = new Size(440, 300), BackColor = Color.FromArgb(26, 26, 30),
             ForeColor = Color.White, Font = new Font("Segoe UI", 10f), Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath)
         };
         var logo = new PictureBox { Image = Icon.ExtractAssociatedIcon(Application.ExecutablePath).ToBitmap(), SizeMode = PictureBoxSizeMode.Zoom, Bounds = new Rectangle(24, 24, 64, 64) };
-        var title = new Label { Text = "Controliso", Font = new Font("Segoe UI", 20f, FontStyle.Bold), AutoSize = true, Location = new Point(100, 26) };
+        var title = new Label { Text = "Concroliso", Font = new Font("Segoe UI", 20f, FontStyle.Bold), AutoSize = true, Location = new Point(100, 26) };
         var sub = new Label { Text = "Call, tela em Quad HD 60fps e chat com os amigos.", AutoSize = true, ForeColor = Color.FromArgb(181, 186, 193), Location = new Point(102, 66) };
         var desk = new CheckBox { Text = "Criar atalho na Área de Trabalho", Checked = true, AutoSize = true, Location = new Point(28, 118) };
         var auto = new CheckBox { Text = "Abrir junto com o Windows (fica online pros amigos)", Checked = true, AutoSize = true, Location = new Point(28, 148) };
@@ -65,11 +65,11 @@ static class Setup
         {
             btn.Enabled = false; cancel.Enabled = false; btn.Text = "Instalando...";
             string err = Install(desk.Checked, auto.Checked);
-            if (err != null) { MessageBox.Show("Não deu pra instalar:\n\n" + err, "Controliso", MessageBoxButtons.OK, MessageBoxIcon.Error); btn.Enabled = cancel.Enabled = true; btn.Text = "Tentar de novo"; return; }
+            if (err != null) { MessageBox.Show("Não deu pra instalar:\n\n" + err, "Concroliso", MessageBoxButtons.OK, MessageBoxIcon.Error); btn.Enabled = cancel.Enabled = true; btn.Text = "Tentar de novo"; return; }
             if (WebMode)
-                MessageBox.Show("O Windows deste PC bloqueia programas novos (Controle Inteligente de Aplicativos), então instalei o Controliso pelo Edge.\n\n" +
+                MessageBox.Show("O Windows deste PC bloqueia programas novos (Controle Inteligente de Aplicativos), então instalei o Concroliso pelo Edge.\n\n" +
                     "Call, tela e chat funcionam normal. Só o som de um programa / \"Som do PC inteiro\" na live e a cópia da conta no PC precisam do programa.\n\n" +
-                    "Entre com seu usuário e senha pra pegar sua conta.", "Controliso", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                    "Entre com seu usuário e senha pra pegar sua conta.", "Concroliso", MessageBoxButtons.OK, MessageBoxIcon.Information);
             f.Close();
         };
         f.Controls.AddRange(new Control[] { logo, title, sub, desk, auto, note, priv, btn, cancel });
@@ -81,7 +81,7 @@ static class Setup
     {
         try
         {
-            if (!CloseRunning()) return "O Controliso ainda está aberto. Feche a janela dele e rode o instalador de novo.";
+            if (!CloseRunning()) return "O Concroliso ainda está aberto. Feche a janela dele e rode o instalador de novo.";
             Directory.CreateDirectory(Dir);
             // o instalador é o próprio Concorde.exe: copia a si mesmo
             if (!string.Equals(Path.GetFullPath(Application.ExecutablePath), Path.GetFullPath(Exe), StringComparison.OrdinalIgnoreCase))
@@ -93,16 +93,16 @@ static class Setup
             try { File.Delete(Exe + ".old"); } catch { }
 
             // atalhos
-            string startMenu = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Programs), "Controliso.lnk");
+            string startMenu = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Programs), "Concroliso.lnk");
             Shortcut(startMenu);
-            string desk = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory), "Controliso.lnk");
+            string desk = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory), "Concroliso.lnk");
             if (desktopShortcut) Shortcut(desk);
             foreach (var pasta in PastasDeAtalho) TiraAtalhoAntigo(pasta); // launcher 26: sem dois atalhos do mesmo programa
 
             // "Aplicativos instalados" do Windows
             using (var k = Registry.CurrentUser.CreateSubKey(UninstKey))
             {
-                k.SetValue("DisplayName", "Controliso");
+                k.SetValue("DisplayName", "Concroliso");
                 k.SetValue("DisplayIcon", Exe);
                 k.SetValue("DisplayVersion", "1." + Config.LauncherVersion);
                 k.SetValue("Publisher", "Família Advoliseiros");
@@ -194,9 +194,10 @@ static class Setup
         return null;
     }
 
-    // launcher 26: o app mudou de nome (Concorde -> Controliso). Quem já tem o programa instalado recebe a atualização sozinho:
+    // launcher 26: o app mudou de nome (Concorde -> Concroliso). Quem já tem o programa instalado recebe a atualização sozinho:
     // aqui o atalho antigo vira o novo, e "Aplicativos instalados" mostra o nome certo. Só mexe em atalho que abre ESTE programa.
     public static readonly string[] PastasDeAtalho = { Environment.GetFolderPath(Environment.SpecialFolder.Programs), Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory) };
+    static readonly string[] NomesAntigos = { "Controliso.lnk", "Concorde.lnk" }; // launcher 27: "Controliso" foi o nome da v56 (o certo é Concroliso)
     static bool AtalhoNosso(string lnk)
     {
         try
@@ -210,8 +211,13 @@ static class Setup
     }
     static bool TiraAtalhoAntigo(string pasta)
     {
-        string velho = Path.Combine(pasta, "Concorde.lnk");
-        try { if (!File.Exists(velho) || !AtalhoNosso(velho)) return false; File.Delete(velho); return true; } catch { return false; }
+        bool tirou = false;
+        foreach (var n in NomesAntigos)
+        {
+            string velho = Path.Combine(pasta, n);
+            try { if (File.Exists(velho) && AtalhoNosso(velho)) { File.Delete(velho); tirou = true; } } catch { }
+        }
+        return tirou;
     }
     public static void NomeNovo()
     {
@@ -219,15 +225,15 @@ static class Setup
         {
             if (!string.Equals(Path.GetFullPath(Application.ExecutablePath), Path.GetFullPath(Exe), StringComparison.OrdinalIgnoreCase)) return; // só o instalado
             bool mudou = false;
-            foreach (var pasta in PastasDeAtalho)
+            foreach (var pasta in PastasDeAtalho) foreach (var n in NomesAntigos)
             {
-                string velho = Path.Combine(pasta, "Concorde.lnk"), novo = Path.Combine(pasta, "Controliso.lnk");
+                string velho = Path.Combine(pasta, n), novo = Path.Combine(pasta, "Concroliso.lnk");
                 if (!File.Exists(velho) || !AtalhoNosso(velho)) continue;
                 if (!File.Exists(novo)) Shortcut(novo);   // primeiro cria o novo; só depois tira o antigo
                 if (File.Exists(novo)) { File.Delete(velho); mudou = true; }
             }
             using (var k = Registry.CurrentUser.OpenSubKey(UninstKey, true))
-                if (k != null && (k.GetValue("DisplayName") as string) != "Controliso") { k.SetValue("DisplayName", "Controliso"); mudou = true; }
+                if (k != null && (k.GetValue("DisplayName") as string) != "Concroliso") { k.SetValue("DisplayName", "Concroliso"); mudou = true; }
             if (mudou) SHChangeNotify(0x08000000, 0, IntPtr.Zero, IntPtr.Zero); // o Windows redesenha os ícones (senão fica o avião guardado)
         }
         catch { }
@@ -244,7 +250,7 @@ static class Setup
         lnk.Arguments = args;
         lnk.WorkingDirectory = Dir;
         lnk.IconLocation = icon;
-        lnk.Description = "Controliso - call e tela com os amigos";
+        lnk.Description = "Concroliso - call e tela com os amigos";
         lnk.Save();
     }
 
@@ -283,8 +289,8 @@ static class Setup
             var until = DateTime.Now.AddSeconds(30);
             while (DateTime.Now < until && open()) Thread.Sleep(250);
             if (!open()) return true;
-            if (MessageBox.Show("O Controliso ainda está aberto (talvez numa call).\n\nFeche a janela do Controliso e clique em Tentar novamente.",
-                    "Controliso", MessageBoxButtons.RetryCancel, MessageBoxIcon.Warning) != DialogResult.Retry) return false;
+            if (MessageBox.Show("O Concroliso ainda está aberto (talvez numa call).\n\nFeche a janela do Concroliso e clique em Tentar novamente.",
+                    "Concroliso", MessageBoxButtons.RetryCancel, MessageBoxIcon.Warning) != DialogResult.Retry) return false;
             foreach (var b in browsers) try { if (!b.HasExited && b.MainWindowHandle != IntPtr.Zero) b.CloseMainWindow(); } catch { }
         }
     }
