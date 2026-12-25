@@ -258,11 +258,12 @@ void main(uint3 id : SV_DispatchThreadID) {
         Session old;
         lock (current) { old = live; live = s; }
         if (old != null) old.Stop();
+        Aviso.Muda(1); // launcher 29
         try { s.Run(); }
         catch (Exception e) { Program.Log("captura: " + e.Message); s.Send("erro:" + e.Message); }
         finally
         {
-            s.Stop();
+            Aviso.Muda(-1); s.Stop();
             bool livre; lock (current) { if (live == s) live = null; livre = live == null; }
             // launcher 24: acabou a live: o .NET devolve agora o que sobrou (ele quase nunca limpa sozinho num programa parado)
             if (livre) try { GC.Collect(); GC.WaitForPendingFinalizers(); GC.Collect(); } catch { }

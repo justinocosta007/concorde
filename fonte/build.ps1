@@ -59,7 +59,7 @@ $w.Write($png); $w.Flush()
 # - versão do app: "const APP_VERSION = N;" no TelaCall.html (aumente a cada atualização)
 # - versão do .exe: $LauncherVersion abaixo (aumente só quando mudar o Launcher.cs)
 # - endereço de onde os apps buscam a versão nova: fonte\update-url.txt (o link do GitHub Pages)
-$LauncherVersion = 28   # launcher 28 (v58): nome novo, CROCOLISO
+$LauncherVersion = 29   # launcher 29 (v60): segurança (só o app fala com o programa, página conferida ao abrir, prévia de links, aviso de captura)
 $html = [System.IO.File]::ReadAllText("$root\TelaCall.html")
 if ($html -notmatch 'const APP_VERSION = (\d+);') { throw "TelaCall.html sem APP_VERSION" }
 $appVersion = [int]$Matches[1]

@@ -17,6 +17,36 @@ using Microsoft.Win32;
 [assembly: AssemblyProduct("CROCOLISO")]
 [assembly: AssemblyDescription("Call com amigos e compartilhar tela")]
 [assembly: AssemblyVersion("1.0.0.0")]
+[assembly: DefaultDllImportSearchPaths(DllImportSearchPath.System32)] // launcher 29: as DLLs do Windows vêm só da pasta do Windows, nunca de um arquivo com o mesmo nome ao lado do programa
+
+// launcher 29: enquanto o programa captura a tela ou o som, um ícone aparece perto do relógio. A captura própria não tem a borda nem a barra do
+// navegador avisando: assim dá pra ver que está ligada, e que desligou.
+static class Aviso
+{
+    static readonly object t = new object(); static int n; static bool ligado;
+    public static void Muda(int d)
+    {
+        lock (t)
+        {
+            n += d; if (ligado || n <= 0) return;
+            try { var th = new Thread(Laco); th.IsBackground = true; th.SetApartmentState(ApartmentState.STA); th.Start(); ligado = true; } catch { }
+        }
+    }
+    static void Laco()
+    {
+        try
+        {
+            using (var ic = new NotifyIcon())
+            {
+                ic.Icon = System.Drawing.Icon.ExtractAssociatedIcon(Application.ExecutablePath); ic.Text = "CROCOLISO: capturando a tela ou o som deste PC";
+                var tm = new System.Windows.Forms.Timer(); tm.Interval = 500;
+                tm.Tick += (s, e) => { bool v; lock (t) v = n > 0; if (ic.Visible != v) { ic.Visible = v; Program.Log("aviso de captura: " + (v ? "ligado" : "desligado")); } };
+                tm.Start(); Application.Run();
+            }
+        }
+        catch (Exception e) { Program.Log("aviso de captura: " + e.Message); }
+    }
+}
 
 static class Program
 {
@@ -30,6 +60,7 @@ static class Program
 
     static readonly string DataRoot = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "TelaCall");
     static readonly string CachePath = Path.Combine(DataRoot, "app.html"); // versão nova do app baixada da internet
+    static readonly string SigPath = Path.Combine(DataRoot, "app.assinatura.json"); // launcher 29: a assinatura dessa versão
     static readonly string DataDir = Path.Combine(DataRoot, "Navegador");  // perfil do navegador do app
     // Documentos\Concorde: com o OneDrive ligado vai pra nuvem (formatou o PC, as contas continuam lá)
     static readonly string CloudDir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "Concorde");
@@ -251,9 +282,14 @@ static class Program
     static volatile int servedVersion;
     static readonly object updLock = new object();
 
+    [DllImport("kernel32.dll", CharSet = CharSet.Unicode)] static extern bool SetDllDirectory(string p);
+    [DllImport("kernel32.dll")] static extern bool SetDefaultDllDirectories(uint f);
+
     [STAThread]
     static void Main(string[] args)
     {
+        // launcher 29: não procura DLL na pasta de onde foi aberto.
+        try { SetDllDirectory(""); if (Setup.IsInstaller(args)) SetDefaultDllDirectories(0x800); } catch { } // 0x800 = System32
         // launcher 23 (C24): se o programa cair por um erro não tratado, o motivo fica no log (antes sumia sem rastro)
         AppDomain.CurrentDomain.UnhandledException += (s, e) => { try { Log("erro fatal: " + e.ExceptionObject); } catch { } };
         // launcher 25: aberto por um link concorde://. Só o convite vale: o resto da linha de comando é ignorado (um site mal
@@ -314,13 +350,13 @@ static class Program
             }
             var server = new Thread(() => Serve(listener));
             server.IsBackground = true;
-            server.Start();
+            GravaChaveConvite(); server.Start();
 
             string dataDir = DataDir;
             string browser = FindBrowser();
             if (browser == null)
             {
-                Process.Start(Url);
+                Process.Start(Url + "?s=" + entrada); // launcher 29
                 MessageBox.Show("O " + AppName + " abriu no seu navegador.\nFeche esta mensagem só quando quiser encerrar.",
                     AppName, MessageBoxButtons.OK, MessageBoxIcon.Information);
                 listener.Stop();
@@ -333,7 +369,7 @@ static class Program
             // (--disable-backgrounding-occluded-windows) ficou de FORA de propósito: medida em 18/12/2026, não mudou o fps
             // da live e fez o app continuar se desenhando atrás do jogo (uns 20% de um núcleo a mais, à toa).
             var psi = new ProcessStartInfo(browser,
-                "--app=" + Url + " --user-data-dir=\"" + dataDir + "\" --no-first-run --no-default-browser-check --window-size=1280,800" +
+                "--app=" + Url + "?s=" + entrada + " --user-data-dir=\"" + dataDir + "\" --no-first-run --no-default-browser-check --window-size=1280,800" +
                 " --autoplay-policy=no-user-gesture-required" +
                 " --disable-renderer-backgrounding --disable-background-timer-throttling" + GpuArgs());
             psi.UseShellExecute = false;
@@ -366,6 +402,102 @@ static class Program
         }
     }
 
+    // ---------- launcher 29: só o app fala com o programa ----------
+    // O pedido tem de trazer a chave sorteada nesta abertura (vai num cookie que nem a página lê) ou vir do próprio
+    // navegador do app: o Windows diz qual processo abriu a conexão. São dois caminhos pra um cobrir o outro (antivírus que fica no meio da
+    // conexão, navegador que perdeu o cookie).
+    static readonly string sessao = Sorteio(), entrada = Sorteio(), Biscoito = "crocoliso_" + Port;
+    static DateTime entradaUsada = DateTime.MinValue;
+    static string Sorteio()
+    {
+        var b = new byte[24]; using (var r = new System.Security.Cryptography.RNGCryptoServiceProvider()) r.GetBytes(b);
+        return BitConverter.ToString(b).Replace("-", "").ToLowerInvariant();
+    }
+    // a chave que vai no endereço ao abrir a janela: vale até ser usada e mais 20 s (o navegador pode pedir a página duas vezes)
+    static bool EntradaVale(string s)
+    {
+        lock (gpuLock)
+        {
+            if (s != entrada || (entradaUsada != DateTime.MinValue && (DateTime.UtcNow - entradaUsada).TotalSeconds > 20)) return false;
+            if (entradaUsada == DateTime.MinValue) entradaUsada = DateTime.UtcNow;
+            return true;
+        }
+    }
+    static void PoeBiscoito(HttpListenerContext c) { c.Response.Headers["Set-Cookie"] = Biscoito + "=" + sessao + "; Path=/; HttpOnly; SameSite=Strict"; }
+    static bool Autorizado(HttpListenerRequest r)
+    {
+        try { var k = r.Cookies[Biscoito]; if (k != null && k.Value == sessao) return true; } catch { }
+        return DoApp(DonoDaConexao(r));
+    }
+    [DllImport("iphlpapi.dll")] static extern uint GetExtendedTcpTable(IntPtr t, ref int tam, bool ordem, int familia, int classe, uint r);
+    // qual processo está do outro lado desta conexão (0 = não achou)
+    static int DonoDaConexao(HttpListenerRequest req)
+    {
+        try
+        {
+            // confere endereço e porta dos dois lados da conexão
+            IPEndPoint de = req.RemoteEndPoint, para = req.LocalEndPoint;
+            byte[] ea = de.Address.GetAddressBytes(), pa = para.Address.GetAddressBytes();
+            bool v6 = de.AddressFamily == System.Net.Sockets.AddressFamily.InterNetworkV6;
+            int tam = 0, passo = v6 ? 56 : 24, pl = v6 ? 20 : 8, pr = v6 ? 44 : 16, el = v6 ? 0 : 4, er = v6 ? 24 : 12, dono = v6 ? 52 : 20;
+            for (int vez = 0; vez < 4; vez++)
+            {
+                GetExtendedTcpTable(IntPtr.Zero, ref tam, false, v6 ? 23 : 2, 4, 0); tam += 4096; // 4 = conexões, com o processo
+                IntPtr m = Marshal.AllocHGlobal(tam);
+                try
+                {
+                    if (GetExtendedTcpTable(m, ref tam, false, v6 ? 23 : 2, 4, 0) != 0) continue;
+                    int n = Marshal.ReadInt32(m);
+                    for (int i = 0; i < n; i++)
+                    {
+                        IntPtr l = m + 4 + i * passo;
+                        if (Porta(Marshal.ReadInt32(l, pl)) == de.Port && Porta(Marshal.ReadInt32(l, pr)) == Port && Iguais(l, el, ea) && Iguais(l, er, pa)) return Marshal.ReadInt32(l, dono);
+                    }
+                    return 0;
+                }
+                finally { Marshal.FreeHGlobal(m); }
+            }
+        }
+        catch (Exception e) { LogOnce("dono da conexão: " + e.Message); }
+        return 0;
+    }
+    static bool Iguais(IntPtr l, int onde, byte[] b) { for (int i = 0; i < b.Length; i++) if (Marshal.ReadByte(l, onde + i) != b[i]) return false; return true; }
+    static int Porta(int x) { return ((x & 0xFF) << 8) | ((x >> 8) & 0xFF); }
+    // este processo é o navegador do app? (guarda a resposta: o número do processo só vale junto com a hora em que ele abriu)
+    static readonly System.Collections.Generic.Dictionary<int, long[]> vistos = new System.Collections.Generic.Dictionary<int, long[]>();
+    static bool DoApp(int pid)
+    {
+        if (pid <= 0) return false;
+        try
+        {
+            long abriu;
+            using (var p = Process.GetProcessById(pid))
+            {
+                if (p.ProcessName != "msedge" && p.ProcessName != "chrome") return false;
+                abriu = p.StartTime.Ticks; // de outro usuário do Windows: dá erro e não passa
+            }
+            long[] v;
+            lock (vistos) if (vistos.TryGetValue(pid, out v) && v[0] == abriu && (v[1] == 1 || (DateTime.UtcNow.Ticks - v[2]) < TimeSpan.TicksPerSecond * 10)) return v[1] == 1;
+            bool meu = false;
+            using (var q = new ManagementObjectSearcher("SELECT CommandLine FROM Win32_Process WHERE ProcessId=" + pid))
+            foreach (ManagementObject p in q.Get()) { var cmd = p["CommandLine"] as string; meu = cmd != null && cmd.IndexOf(DataDir, StringComparison.OrdinalIgnoreCase) >= 0; }
+            lock (vistos) { if (vistos.Count > 200) vistos.Clear(); vistos[pid] = new[] { abriu, meu ? 1L : 0L, DateTime.UtcNow.Ticks }; }
+            return meu;
+        }
+        catch { return false; }
+    }
+    // o que a página mandou, sem deixar um corpo gigante encher a memória (null = passou do limite)
+    static string LeCorpo(HttpListenerRequest r, int max)
+    {
+        if (r.ContentLength64 > max) return null;
+        using (var ms = new MemoryStream())
+        {
+            var b = new byte[65536]; int n;
+            while ((n = r.InputStream.Read(b, 0, b.Length)) > 0) { if (ms.Length + n > max) return null; ms.Write(b, 0, n); }
+            return Encoding.UTF8.GetString(ms.GetBuffer(), 0, (int)ms.Length);
+        }
+    }
+
     // ---------- launcher 25: link de convite que abre o programa ----------
     // O site chama concorde://convite?c=CODIGO&k=CHAVE&r=RELAY. O Windows abre o Concorde.exe com --link "<endereço>". Aqui só passa
     // o que tem exatamente esse formato; a página do app busca em /api/convite e entra no servidor.
@@ -383,6 +515,9 @@ static class Program
         lock (conviteLock) { convite = s; conviteEm = DateTime.UtcNow; }
         return true;
     }
+    // launcher 29: quem entrega o convite prova que é deste usuário do Windows: lê a chave desta abertura na pasta de dados dele
+    static readonly string ConviteChave = Path.Combine(DataRoot, "convite.chave"), chaveConvite = Sorteio();
+    static void GravaChaveConvite() { try { File.WriteAllText(ConviteChave, chaveConvite); } catch (Exception e) { Log("chave do convite: " + e.Message); } }
     static string ConviteRecente() { lock (conviteLock) return convite != null && (DateTime.UtcNow - conviteEm).TotalSeconds < 20 ? convite : null; }
     // a página pegou: entrega uma vez só
     static string ConviteJson()
@@ -402,6 +537,7 @@ static class Program
             {
                 var r = (System.Net.HttpWebRequest)WebRequest.Create(Url + "api/convite");
                 r.Method = "POST"; r.Proxy = null; r.Timeout = 4000; r.Headers["X-TelaCall"] = "1";
+                try { r.Headers["X-Chave"] = File.ReadAllText(ConviteChave).Trim(); } catch { }
                 byte[] b = Encoding.ASCII.GetBytes(s); r.ContentLength = b.Length;
                 using (var o = r.GetRequestStream()) o.Write(b, 0, b.Length);
                 using (var a = (HttpWebResponse)r.GetResponse()) return a.StatusCode == HttpStatusCode.OK;
@@ -554,13 +690,20 @@ static class Program
                 byte[] c = File.ReadAllBytes(CachePath);
                 int cv = ParseVersion(c);
                 // launcher 16: arquivo cortado (PC desligou gravando) não é usado; a versão de dentro do .exe abre e baixa de novo
-                if (cv > servedVersion && ValidPage(c)) { html = c; servedVersion = cv; }
+                // launcher 29: e só roda se for a página assinada pelo dono. A assinatura fica guardada ao lado; sem ela (primeira abertura
+                // depois de atualizar) ou trocada, abre a de dentro do programa, e a conferência de atualização logo abaixo baixa a certa
+                if (cv > servedVersion && ValidPage(c))
+                {
+                    string why = Signed(File.Exists(SigPath) ? File.ReadAllText(SigPath, Encoding.UTF8) : null, "app", cv, c);
+                    if (why == null) { html = c; servedVersion = cv; }
+                    else Log("app.html v" + cv + " não usado: " + why);
+                }
                 else if (cv > servedVersion) Log("app.html incompleto (v" + cv + "): ignorado");
             }
         }
         catch (Exception e) { Log("LoadHtml: " + e.Message); }
     }
-    static byte[] FetchBytes(string url, int timeoutMs)
+    static byte[] FetchBytes(string url, int timeoutMs, int max) // launcher 29: max = tamanho máximo aceito
     {
         ServicePointManager.SecurityProtocol |= (SecurityProtocolType)3072; // TLS 1.2
         var req = (HttpWebRequest)WebRequest.Create(url);
@@ -571,7 +714,8 @@ static class Program
         using (var s = resp.GetResponseStream())
         using (var ms = new MemoryStream())
         {
-            s.CopyTo(ms);
+            var b = new byte[65536]; int n;
+            while ((n = s.Read(b, 0, b.Length)) > 0) { if (ms.Length + n > max) throw new IOException("arquivo grande demais: " + url.Split('?')[0]); ms.Write(b, 0, n); }
             return ms.ToArray();
         }
     }
@@ -595,19 +739,19 @@ static class Program
             try
             {
                 string bust = "?t=" + DateTime.UtcNow.Ticks;
-                string json = Encoding.UTF8.GetString(FetchBytes(Config.UpdateUrl + "version.json" + bust, 6000));
+                string json = Encoding.UTF8.GetString(FetchBytes(Config.UpdateUrl + "version.json" + bust, 6000, 65536));
                 int ver = JsonInt(json, "version"), lver = JsonInt(json, "launcher");
                 string exeName = JsonStr(json, "exe");
                 // launcher 17: toda atualização precisa estar assinada com a chave do dono (que fica só no PC dele).
                 // Quem invadir o GitHub ou o site consegue trocar os arquivos, mas não consegue assinar: o Concorde recusa.
                 string sigs = null;
-                Func<string> Sigs = () => sigs ?? (sigs = Encoding.UTF8.GetString(FetchBytes(Config.UpdateUrl + "assinatura.json" + bust, 6000)));
+                Func<string> Sigs = () => sigs ?? (sigs = Encoding.UTF8.GetString(FetchBytes(Config.UpdateUrl + "assinatura.json" + bust, 6000, 65536)));
                 // launcher 23 (C21): o .exe tem o seu próprio try. Antes, se gravar o .exe novo falhasse (antivírus, pasta só de
                 // leitura), o erro pulava também a atualização do app, e o PC ficava preso na versão velha.
                 if (!exeReplaced && lver > Config.LauncherVersion && exeName != null)
                 try
                 {
-                    byte[] exe = FetchBytes(Config.UpdateUrl + Uri.EscapeDataString(exeName) + bust, 60000);
+                    byte[] exe = FetchBytes(Config.UpdateUrl + Uri.EscapeDataString(exeName) + bust, 60000, 100 << 20);
                     string why = Signed(Sigs(), "exe", lver, exe);
                     if (why != null) LogOnce("exe " + lver + " recusado: " + why);
                     else if (exe.Length > 50000 && exe[0] == 'M' && exe[1] == 'Z')
@@ -629,12 +773,13 @@ static class Program
                 catch (Exception e) { LogOnce("atualização do exe: " + e.Message); }
                 if (ver > servedVersion)
                 {
-                    byte[] page = FetchBytes(Config.UpdateUrl + "index.html" + bust, 30000);
+                    byte[] page = FetchBytes(Config.UpdateUrl + "index.html" + bust, 30000, 20 << 20);
                     string why = Signed(Sigs(), "app", ver, page);
                     if (why != null) { LogOnce("app v" + ver + " recusado: " + why); return 0; }
                     if (ParseVersion(page) == ver && ValidPage(page))
                     {
                         // gravado do jeito seguro (.tmp + troca): nunca fica um app.html pela metade
+                        SafeWrite(SigPath, Sigs()); // launcher 29: pra conferir de novo a cada abertura
                         SafeWrite(CachePath, Encoding.UTF8.GetString(page));
                         html = page; servedVersion = ver;
                         Log("app atualizado para v" + ver);
@@ -701,8 +846,18 @@ static class Program
                 // conta e a captura. O app (Edge aberto pelo programa) e o site chegam sempre pelo próprio PC.
                 if (!c.Request.IsLocal) { c.Response.StatusCode = 403; c.Response.Close(); return; }
                 string path = c.Request.Url.AbsolutePath;
-                if (path == "/" || path == "/index.html")
+                // launcher 29: ver Autorizado. A exceção é o convite entregue por outro Concorde.exe (aberto pelo link), que manda a chave gravada na pasta de dados
+                if (path.StartsWith("/api/", StringComparison.OrdinalIgnoreCase) && !(path == "/api/convite" && c.Request.HttpMethod == "POST" && c.Request.Headers["X-Chave"] == chaveConvite) && !Autorizado(c.Request))
+                { LogOnce("pedido recusado: não veio do app (" + path + ")"); c.Response.StatusCode = 403; c.Response.Close(); return; }
+                if (path == "/" && c.Request.QueryString["s"] != null)
                 {
+                    // launcher 29: a janela que o programa abriu: troca a chave do endereço pelo cookie e tira ela da barra
+                    if (EntradaVale(c.Request.QueryString["s"])) PoeBiscoito(c);
+                    c.Response.Headers["Cache-Control"] = "no-store"; c.Response.StatusCode = 302; c.Response.Headers["Location"] = "/";
+                }
+                else if (path == "/" || path == "/index.html")
+                {
+                    if (DoApp(DonoDaConexao(c.Request))) PoeBiscoito(c); // launcher 29
                     byte[] page = html;
                     c.Response.ContentType = "text/html; charset=utf-8";
                     c.Response.Headers["Cache-Control"] = "no-store";
@@ -778,8 +933,8 @@ static class Program
                     byte[] body;
                     if (c.Request.HttpMethod == "POST")
                     {
-                        string json;
-                        using (var r = new StreamReader(c.Request.InputStream, Encoding.UTF8)) json = r.ReadToEnd();
+                        string json = LeCorpo(c.Request, 120 << 20); // launcher 29: 40 milhões de letras cabem com folga
+                        if (json == null) { Log("backup grande demais: recusado"); c.Response.StatusCode = 413; c.Response.Close(); return; }
                         if (c.Request.QueryString["nuvem"] == "1")
                         {
                             // a cópia do OneDrive, já criptografada com a senha pelo app
@@ -990,7 +1145,7 @@ static class Program
                         else
                         {
                             if (c.Request.ContentLength64 <= 0 || c.Request.ContentLength64 > 512 * 1024) { c.Response.StatusCode = 400; c.Response.Close(); return; }
-                            using (var r = new StreamReader(c.Request.InputStream, Encoding.UTF8)) Registro(r.ReadToEnd().Split('\n'));
+                            string linhas = LeCorpo(c.Request, 512 * 1024); if (linhas != null) Registro(linhas.Split('\n'));
                         }
                         c.Response.StatusCode = 204;
                     }
@@ -1145,7 +1300,9 @@ static class Program
             catch { stop.Set(); }
         };
         // pid 0 = "som do PC inteiro" sem o Discord e sem as vozes da call
-        string err = pid == 0 ? AppAudio.CapturePc(Process.GetCurrentProcess().Id, DataDir, send, stop) : AppAudio.Capture(pid, send, stop);
+        Aviso.Muda(1); string err; // launcher 29
+        try { err = pid == 0 ? AppAudio.CapturePc(Process.GetCurrentProcess().Id, DataDir, send, stop) : AppAudio.Capture(pid, send, stop); }
+        finally { Aviso.Muda(-1); }
         try
         {
             if (err != null)
@@ -1221,7 +1378,10 @@ static class Program
                     string s = t.ToString();
                     if (s.IndexOf(origin, StringComparison.OrdinalIgnoreCase) >= 0 &&
                         (s.IndexOf("compartilh", StringComparison.OrdinalIgnoreCase) >= 0 || s.IndexOf("sharing", StringComparison.OrdinalIgnoreCase) >= 0))
-                        ShowWindow(h, 0); // 0 = esconder
+                    {
+                        uint pid; GetWindowThreadProcessId(h, out pid);
+                        if (DoApp((int)pid)) ShowWindow(h, 0); // 0 = esconder. launcher 29: só janela do próprio app
+                    }
                     return true;
                 }, IntPtr.Zero);
             }
@@ -1394,11 +1554,14 @@ static class Program
     {
         try
         {
-            using (var q = new ManagementObjectSearcher("SELECT CommandLine FROM Win32_Process WHERE Name='msedge.exe' OR Name='chrome.exe'"))
+            using (var q = new ManagementObjectSearcher("SELECT CommandLine, HandleCount FROM Win32_Process WHERE Name='msedge.exe' OR Name='chrome.exe'"))
             foreach (ManagementObject p in q.Get())
             {
                 var cmd = p["CommandLine"] as string;
-                if (cmd != null && cmd.IndexOf(dataDir, StringComparison.OrdinalIgnoreCase) >= 0) return true;
+                // launcher 29: o auxiliar de relatório de falhas do Edge às vezes sobra depois que a janela fecha: o programa ficava aberto sem janela, e
+                // clicar no ícone só dizia "já está aberto"
+                if (cmd != null && cmd.IndexOf(dataDir, StringComparison.OrdinalIgnoreCase) >= 0 && cmd.IndexOf("--type=crashpad-handler", StringComparison.Ordinal) < 0
+                    && Convert.ToInt32(p["HandleCount"]) > 0) return true; // sem nenhum recurso aberto = já terminou e o Windows ainda não tirou da lista
             }
             return false;
         }

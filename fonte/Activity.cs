@@ -140,6 +140,9 @@ static class Activity
                 req.UserAgent = "Mozilla/5.0 (compatible; Discordbot/2.0; +https://discordapp.com)"; // os sites mandam o cartão pra esse robô
                 req.Accept = "text/html";
                 req.AllowAutoRedirect = false;
+                // launcher 29: confere também o endereço em que a conexão vai DE FATO abrir.
+                if (WebRequest.DefaultWebProxy == null || WebRequest.DefaultWebProxy.IsBypassed(u))
+                    req.ServicePoint.BindIPEndPointDelegate = (sp, destino, vez) => { if (!PublicIp(destino.Address)) throw new WebException("endereço da rede de casa"); return null; };
                 HttpWebResponse r;
                 try { r = (HttpWebResponse)req.GetResponse(); }
                 catch (WebException we) { r = we.Response as HttpWebResponse; if (r == null) throw; }
@@ -172,7 +175,12 @@ static class Activity
                     string image = Meta(html, "og:image") ?? Meta(html, "twitter:image");
                     string site = Meta(html, "og:site_name") ?? resp.ResponseUri.Host;
                     string color = Meta(html, "theme-color");
-                    if (image != null && image.StartsWith("/")) image = new Uri(resp.ResponseUri, image).ToString();
+                    if (image != null)
+                    {
+                        // launcher 29: a imagem que o site indica também tem de ser da internet
+                        Uri im;
+                        image = Uri.TryCreate(resp.ResponseUri, image, out im) && (im.Scheme == "https" || im.Scheme == "http") && PublicHost(im) ? im.AbsoluteUri : null;
+                    }
                     if (title != null || desc != null || image != null)
                         json = "{\"title\":" + Esc(Cut(title, 200)) + ",\"desc\":" + Esc(Cut(desc, 350)) + ",\"image\":" + Esc(image) +
                                ",\"site\":" + Esc(Cut(site, 60)) + ",\"color\":" + Esc(color) + "}";
@@ -197,6 +205,21 @@ static class Activity
         }
         catch { return false; }
     }
+    static bool MesmaRede(byte[] g)
+    {
+        try
+        {
+            foreach (var n in System.Net.NetworkInformation.NetworkInterface.GetAllNetworkInterfaces())
+            foreach (var a in n.GetIPProperties().UnicastAddresses)
+            {
+                if (a.Address.AddressFamily != System.Net.Sockets.AddressFamily.InterNetworkV6 || a.Address.IsIPv6LinkLocal) continue;
+                var b = a.Address.GetAddressBytes(); int i = 0; while (i < 8 && b[i] == g[i]) i++;
+                if (i == 8) return true;
+            }
+        }
+        catch { }
+        return false;
+    }
     static bool PublicIp(System.Net.IPAddress ip)
     {
         if (System.Net.IPAddress.IsLoopback(ip)) return false;
@@ -204,8 +227,13 @@ static class Activity
         {
             if (ip.IsIPv4MappedToIPv6) return PublicIp(ip.MapToIPv4());
             if (ip.IsIPv6LinkLocal || ip.IsIPv6SiteLocal || ip.IsIPv6Multicast) return false;
-            byte b0 = ip.GetAddressBytes()[0];
-            return (b0 & 0xFE) != 0xFC && !ip.Equals(System.Net.IPAddress.IPv6None) && !ip.Equals(System.Net.IPAddress.IPv6Any); // fc00::/7 = rede interna
+            // launcher 29: só os endereços da internet de verdade (2000::/3). Os que carregam um IPv4 dentro (6to4 e NAT64) valem pelo IPv4; e um
+            // aparelho da mesma rede deste PC (mesmo começo de endereço) não conta como internet, mesmo tendo endereço público
+            var g = ip.GetAddressBytes();
+            if (g[0] == 0x20 && g[1] == 0x02) return PublicIp(new System.Net.IPAddress(new[] { g[2], g[3], g[4], g[5] }));
+            if (g[0] == 0 && g[1] == 0x64 && g[2] == 0xFF && g[3] == 0x9B) return PublicIp(new System.Net.IPAddress(new[] { g[12], g[13], g[14], g[15] }));
+            if ((g[0] & 0xE0) != 0x20 || (g[0] == 0x20 && g[1] == 0x01 && g[2] == 0 && g[3] == 0)) return false; // 2001:0::/32 = túnel Teredo
+            return !MesmaRede(g);
         }
         var b = ip.GetAddressBytes();
         if (b[0] == 0 || b[0] == 10 || b[0] == 127 || b[0] >= 224) return false;
