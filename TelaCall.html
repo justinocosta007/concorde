@@ -2,6 +2,9 @@
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8">
+<!-- v59: a página só carrega código e recursos dos endereços que o app usa -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' blob: https://unpkg.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob: https:; media-src 'self' blob: data:; connect-src 'self' https: wss: ws://127.0.0.1:* ws://localhost:* http://127.0.0.1:* http://localhost:*; frame-src https://www.youtube-nocookie.com; child-src blob: https://www.youtube-nocookie.com; worker-src blob:; object-src 'none'; base-uri 'self'; form-action 'self'">
+<!--CSP-END-->
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <!-- v47: cor da barra da janela igual ao fundo do topo (o Edge usa nas janelas de app) -->
 <meta name="theme-color" content="#121214">
@@ -1408,7 +1411,7 @@
 
 <script>
 // aumente a cada atualização: os .exe dos amigos baixam sozinhos quando o número sobe
-const APP_VERSION = 58; // v55: live cravada em 60 fps, aviso "Live sem som", link de convite que abre o programa instalado e registro no PC (launcher 25). v54: live estável: sem o corte de fps do navegador (o "PC pesado" a 15 fps), quadros direto do programa, app na placa embutida, imagem parada, e as correções da auditoria de 23/12/2026 (launcher 24)
+const APP_VERSION = 59; // v59: a call confere a identidade antes de mandar voz, câmera e tela; página só aceita código dos endereços do app. v55: live cravada em 60 fps, aviso "Live sem som", link de convite que abre o programa instalado e registro no PC (launcher 25). v54: live estável: sem o corte de fps do navegador (o "PC pesado" a 15 fps), quadros direto do programa, app na placa embutida, imagem parada, e as correções da auditoria de 23/12/2026 (launcher 24)
 const $ = id => document.getElementById(id);
 // v52: os últimos erros do app ficam guardados SÓ na memória (no máximo 20) e saem no "Copiar diagnóstico". Antes um erro no
 // meio de uma função sumia sem rastro, e ninguém sabia por que algo não funcionou no PC de um amigo. Sem mensagens nem nomes.
@@ -2170,7 +2173,7 @@ setInterval(() => sweepConns(false), 5000);
 function dropDial(id) { for (const c of connsOf(peer)) if (c.peer === id && !connUp(c)) { try { c.close(); } catch {} } }
 // peer.connect / peer.call que não derrubam o resto quando o navegador recusa
 function dial(id, opts) { try { return peer.connect(id, opts); } catch (e) { pcFull(e); return null; } }
-function ring(id, stream, opts) { try { return peer.call(id, stream, opts); } catch (e) { pcFull(e); return null; } }
+function ring(id, stream, opts) { if (!callIdOk(id)) return null; /* v59: não envia mídia sem identidade confirmada */ try { return peer.call(id, stream, opts); } catch (e) { pcFull(e); return null; } }
 let healing = false;
 function pcFull(e) {
   if (!/so many/i.test(String(e?.message || e))) return;
@@ -2227,11 +2230,12 @@ function startPeer() {
     if (!room) { call.close(); return; }
     // v37: voz e tela só com quem já está na call (conexão de dados aceita). Antes, qualquer um que soubesse o
     // código ligava e recebia o microfone. A ligação pode chegar um pouco antes da conexão de dados: espera até 8 s.
-    if (!members.get(call.peer)?.data) {
+    const idok = () => callIdOk(call.peer); // v59: não responde mídia sem identidade confirmada
+    if (!members.get(call.peer)?.data || !idok()) {
       const t0 = Date.now();
       const iv = setInterval(() => {
-        if (members.get(call.peer)?.data && room) { clearInterval(iv); p.emit('call', call); }
-        else if (!room || Date.now() - t0 > 8000) { clearInterval(iv); try { call.close(); } catch {} }
+        if (members.get(call.peer)?.data && idok() && room) { clearInterval(iv); p.emit('call', call); }
+        else if (!room || Date.now() - t0 > 8000) { clearInterval(iv); try { call.close(); } catch {} if (!idok()) idWarn(codeOf(call.peer), `⚠️ Não consegui confirmar a identidade de ${friendName(codeOf(call.peer))} nesta call; voz e vídeo não foram enviados. Se for ela mesma, peça pra atualizar o CROCOLISO.`); }
       }, 300);
       return;
     }
@@ -5570,6 +5574,15 @@ function callTrust(code) {
   return isFriend(code) || !!profOf(code) || !!known[code] || presence.has(code) || (!!intro && Date.now() - intro < 10 * 60000);
 }
 // pedido de entrar na call de alguém que eu ainda não conheço: segura até 8 s esperando um membro apresentar
+// v59: só manda voz/câmera/tela pra amigo com a identidade confirmada agora (conexão de amigo aberta ou prova feita na própria call). Quem não tem chave guardada segue a regra do callTrust.
+function callIdOk(pid) {
+  const code = codeOf(pid);
+  if (!pinOf(code)) return true;                                   // estranho sem chave fixada: critério social de sempre
+  const o = online.get(code);
+  if (o && o.conn && o.conn.open && o.conn._idOk) return true;     // amigo online, identidade provada na conexão de amigo VIVA
+  const d = members.get(pid)?.data;
+  return !!(d && d._callIdOk);                                     // prova pela própria call (versão nova), por conexão
+}
 function holdCall(conn) {
   const code = codeOf(conn.peer), rid = conn.metadata?.room, t0 = Date.now(), early = [];
   conn.on('data', d => { if (conn._held) early.push(d); });
@@ -5590,6 +5603,7 @@ function setupCallData(conn) {
   if (!m.data || conn.open || iceBad(m.data)) m.data = conn;
   const onOpen = () => {
     conn._abriu = Date.now(); // v54: ver dedupeCallData
+    { const _cc = codeOf(conn.peer); if (pinOf(_cc) && !callIdOk(conn.peer)) { conn._callN = b64(crypto.getRandomValues(new Uint8Array(16))); conn.send({ t: 'callchal', n: conn._callN }); } } // v59: pede a prova de identidade pela call
     if (members.get(conn.peer) === m && m.data !== conn && iceBad(m.data)) m.data = conn; // v46 (N2)
     conn.send({ t: 'hello', name: profile.name, user: profile.user, muted: micMuted, since: room?.since });
     // qualquer membro apresenta os outros: dá pra entrar pela call mesmo se quem criou saiu
@@ -5647,6 +5661,13 @@ function onCallData(id, msg) {
       for (const o of members.values()) if (o !== m && o.data?.open && o.greeted) o.data.send({ t: 'vouch', list: [id] });
     }
     renderMembers(); relabel(id);
+  } else if (msg.t === 'callchal') {
+    // v59: me pediram prova de identidade pra receber minha mídia nesta call
+    if (typeof msg.n === 'string' && msg.n.length <= 88) signText(`concorde-call|${msg.n}|${profile.code}|${codeOf(id)}`).then(s => { if (m.data?.open) m.data.send({ t: 'callproof', s }); }).catch(() => {});
+  } else if (msg.t === 'callproof') {
+    // v59: a prova que pedi chegou: confere contra a chave fixada e libera a mídia NESTA conexão
+    const cc = codeOf(id), pin = pinOf(cc), d = m.data, cn = d && d._callN;
+    if (pin && d && cn && typeof msg.s === 'string') verifyText(pin.p, msg.s, `concorde-call|${cn}|${cc}|${profile.code}`).then(ok => { if (ok) d._callIdOk = true; }).catch(() => {});
   } else if (msg.t === 'peers' && Array.isArray(msg.list)) {
     // quem já está na call me apresentou os outros: posso confiar neles pra essa call
     const list = msg.list.slice(0, 25).filter(x => codeOf(x));
@@ -5732,6 +5753,7 @@ setInterval(() => {
     // sem voz com alguém que está na call: quem tem o id menor liga; o outro liga se passar muito tempo
     if (callAlive(m.audio) || !m.audioOk) m.audioOk = now;
     else if (now - m.audioOk > (myId() < m.id ? 3000 : 12000)) { m.audioOk = now; recallAudio(m); }
+    if (screen && screenKind === 'cam' && !m.screenOut && callIdOk(m.id)) sendScreen(m.id); // v59: a câmera que esperou a identidade confirmar
     // quero assistir a live e a imagem não chegou (ou a conexão da live caiu): pede de novo
     if (m.watch && m.live && !m.screenIn && now - (m.watchAsk || 0) > 8000) { m.watchAsk = now; m.data.send({ t: 'watch', on: true, q: wantQ() }); }
     netStats(m).catch(() => {});
@@ -6956,7 +6978,7 @@ function setWatch(id, on) {
 function sendLivePreview(onlyId) {
   if (!screen || screenKind !== 'screen' || !settings.livePreview) return;
   // v54: primeiro vê se tem pra quem mandar (antes a foto era tirada e comprimida de 10 em 10 s mesmo com todo mundo já assistindo)
-  const dentro = [...members.values()].filter(m => m.data?.open && !m.watching && (!onlyId || m.id === onlyId));
+  const dentro = [...members.values()].filter(m => m.data?.open && !m.watching && (!onlyId || m.id === onlyId) && callIdOk(m.id)); // v59: a foto da tela também só vai com a identidade confirmada
   const fora = !onlyId && settings.prevOut ? [...online.values()].filter(o => o.theyAdded && o.conn.open) : [];
   if (!dentro.length && !fora.length) return;
   const v = document.querySelector('.screen[data-sid="me"] video'); if (!v || !v.videoWidth) return;
