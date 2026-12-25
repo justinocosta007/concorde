@@ -641,6 +641,12 @@
   #menu{position:fixed;z-index:30;background:#111214;border:1px solid #1e1e22;border-radius:8px;padding:6px 8px;min-width:200px;box-shadow:0 8px 16px #0000003d;font-weight:500;color:#dbdee1}
   #menu{max-height:80vh;overflow-y:auto}
   #invBody .lbl{font-size:12px;font-weight:700;text-transform:uppercase;color:var(--muted);margin:6px 0 8px}
+  .pcSeg{margin-top:10px;padding:10px;border-radius:8px;background:#0004;display:flex;flex-direction:column;gap:8px}
+  .pcSegN{font:600 17px/1.5 Consolas,monospace;letter-spacing:.5px;user-select:text;text-align:center}
+  .invCfg{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px}
+  .invCfg label{display:flex;flex-direction:column;gap:4px;font-size:12px;color:var(--mut,#949ba4)}
+  .invTog{display:flex;gap:8px;align-items:flex-start;margin-top:10px;font-size:14px;cursor:pointer}
+  .invTog input{width:auto;margin-top:3px}
   .invRow{display:flex;gap:8px;background:#18181b;border-radius:8px;padding:4px}
   .invRow input{flex:1;border:0;background:transparent}
   #invBody .tip{font-size:12px;color:var(--muted);margin-top:8px}
@@ -1387,7 +1393,7 @@
         <div class="tog"><div><b>Atualização</b><div class="tip" id="sysInfo"></div></div><button id="btnCheckUpd" style="white-space:nowrap;flex-shrink:0">🔄 Buscar atualização</button></div>
         <div class="tog"><div><b>Conexão</b><div class="tip" id="netInfo"></div></div><button id="btnReconnect" style="white-space:nowrap;flex-shrink:0">🔌 Reconectar tudo</button></div>
         <div class="tog"><div><b>Relay</b><div class="tip" id="relayInfo"></div></div><button id="btnRelay" style="white-space:nowrap;flex-shrink:0">🛰️ Configurar relay</button></div>
-        <div class="tog"><div><b>Esconder meu IP</b><div class="tip">Tudo passa pelo relay: ninguém (nem amigos) vê o seu IP. Precisa de um relay configurado. A voz e a tela podem ficar um pouco mais lentas.</div></div><input type="checkbox" class="tsw" id="sHideIp"></div>
+        <div class="tog"><div><b>Esconder meu IP</b><div class="tip">Tudo passa pelo relay: nenhum amigo vê o seu IP. Precisa de um relay configurado: sem ele, o CROCOLISO não conecta. As prévias de links só abrem se você clicar. O servidor que acha os amigos (PeerJS) e o relay continuam vendo o IP. A voz e a tela podem ficar um pouco mais lentas.</div></div><input type="checkbox" class="tsw" id="sHideIp"></div>
         <div class="tog"><div><b>Diagnóstico</b><div class="tip">Como está a sua conexão com cada pessoa (direto ou relay, ping, perda). Sem mensagens, nomes ou senhas: dá pra mandar pra quem for ajudar.</div></div><button id="btnDiag" style="white-space:nowrap;flex-shrink:0">📋 Copiar diagnóstico</button></div>
         <div class="tog"><div><b>Registro</b><div class="tip">O CROCOLISO anota neste PC o que aconteceu e por quê: quedas de fps, conexões e erros dos últimos 7 dias. Sem mensagens, nomes nem senhas. Nada é enviado: só sai daqui se você copiar.</div></div><div style="display:flex;gap:8px;flex-shrink:0"><button id="btnRegPasta" style="white-space:nowrap" hidden>📂 Abrir pasta</button><button id="btnReg" style="white-space:nowrap">📝 Copiar registro</button></div></div>
       </section>
@@ -1411,7 +1417,7 @@
 
 <script>
 // aumente a cada atualização: os .exe dos amigos baixam sozinhos quando o número sobe
-const APP_VERSION = 59; // v59: a call confere a identidade antes de mandar voz, câmera e tela; página só aceita código dos endereços do app. v55: live cravada em 60 fps, aviso "Live sem som", link de convite que abre o programa instalado e registro no PC (launcher 25). v54: live estável: sem o corte de fps do navegador (o "PC pesado" a 15 fps), quadros direto do programa, app na placa embutida, imagem parada, e as correções da auditoria de 23/12/2026 (launcher 24)
+const APP_VERSION = 60; // v60: a identidade confere também a conexão (dados, voz e tela), número de segurança no perfil, convite com prazo e limite, "esconder meu IP" sem relay não conecta, programa 29. v59: a call confere a identidade antes de mandar voz, câmera e tela; página só aceita código dos endereços do app. v55: live cravada em 60 fps, aviso "Live sem som", link de convite que abre o programa instalado e registro no PC (launcher 25). v54: live estável: sem o corte de fps do navegador (o "PC pesado" a 15 fps), quadros direto do programa, app na placa embutida, imagem parada, e as correções da auditoria de 23/12/2026 (launcher 24)
 const $ = id => document.getElementById(id);
 // v52: os últimos erros do app ficam guardados SÓ na memória (no máximo 20) e saem no "Copiar diagnóstico". Antes um erro no
 // meio de uma função sumia sem rastro, e ninguém sabia por que algo não funcionou no PC de um amigo. Sem mensagens nem nomes.
@@ -1465,25 +1471,14 @@ const ICE = { iceServers: [
   { urls: 'stun:global.stun.twilio.com:3478' },
 ]};
 // Relay (TURN): quando a internet de um dos dois bloqueia a ligação direta (4G, NAT de operadora, alguns roteadores),
-// a conexão passa por ele. Os dados ficam no site (turn.json) pra dar pra trocar sem lançar versão nova.
-// Sem o arquivo, segue só a ligação direta, como antes.
-const TURN_URL = 'https://justinocosta007.github.io/concorde/turn.json';
-let turnOn = false, turnSite = [];
-// junta o relay do site (turn.json) com o configurado no app e põe na lista que toda conexão nova usa
+// a conexão passa por ele. Sem relay, segue só a ligação direta.
+let turnOn = false;
+// põe o relay configurado na lista que toda conexão nova usa
 function applyTurn() {
-  const list = [...turnSite, ...relayIce(relayCfg)].slice(0, 6);
+  const list = relayIce(relayCfg);
   ICE.iceServers = ICE.iceServers.filter(s => ![].concat(s.urls).some(u => /^turns?:/.test(u))).concat(list);
   turnOn = list.length > 0;
   try { if (typeof settings !== 'undefined') applyHideIp(); } catch {}
-}
-function useTurn(list) {
-  if (!Array.isArray(list)) return false;
-  const ok = list.filter(s => s && [].concat(s.urls || []).length && [].concat(s.urls).every(u => typeof u === 'string' && /^turns?:/.test(u))
-    && !/COLE_AQUI/.test(String(s.username) + s.credential))
-    .slice(0, 4).map(s => ({ urls: s.urls, username: String(s.username || ''), credential: String(s.credential || '') }));
-  if (!ok.length) return false;
-  turnSite = ok; applyTurn();
-  return true;
 }
 // Relay colado no próprio app (Configurações › Sistema › Relay). O do líder do servidor vale pra todo mundo:
 // o app dele passa pros amigos, e o link de convite leva junto pra quem ainda não consegue conectar em ninguém.
@@ -1515,14 +1510,8 @@ let linkRelay = '';
     history.replaceState(null, '', location.pathname + location.search);
   }
 }
-try { useTurn(JSON.parse(localStorage.getItem('tc-turn') || 'null')); } catch {}
+try { localStorage.removeItem('tc-turn'); } catch {} // v60: o relay só vem do que você configurou, do líder ou de um convite
 applyTurn();
-// turn.json pode ter a lista pronta ({ "iceServers": [...] }) ou um link que gera as senhas ({ "url": "https://..." }, Metered)
-fetch(TURN_URL + '?t=' + Date.now(), { cache: 'no-store' }).then(r => r.ok ? r.json() : null).then(async j => {
-  if (j && typeof j.url === 'string' && /^https:\/\//.test(j.url)) j = await (await fetch(j.url, { cache: 'no-store' })).json();
-  const list = j && (j.iceServers || j);
-  if (useTurn(list)) localStorage.setItem('tc-turn', JSON.stringify(list));
-}).catch(() => {});
 const QUALITY = {
   // teto por amigo assistindo. Era 18/10 Mbps: imagem linda mas engasgava quando o upload não dava conta
   '1440p60': { w: 2560, h: 1440, fps: 60, kbps: 14000 }, // Quad HD: uns 15 Mbps de upload por amigo
@@ -1843,7 +1832,7 @@ function boot() {
   renderSelf(); renderFriends(); updateButtons();
   showView({ type: 'text', id: 'geral' });
   try { applyHideIp(); } catch {}
-  idP().catch(() => {}).then(() => ownerResign().catch(e => logErr('assinar antigos', e))).then(() => { startPeer(); startLookup(); }); // v52 (C1)
+  idP().catch(() => {}).then(() => ownerResign().catch(e => logErr('assinar antigos', e))).then(certUnico).then(() => { startPeer(); startLookup(); }); // v52 (C1), v60
   applyServerFlags();
   setTimeout(syncProfIdentity, 25000);
   // abriu por um link de convite: manda pedido de amizade pra quem convidou
@@ -1897,10 +1886,30 @@ function cartaoLink() {
 // pedido pelo @usuário) continua o pedido normal. "Trocar o link" sorteia outra chave: os links antigos voltam a ser pedido
 // normal. Bloqueados nunca entram. CROCOLISO antigo de quem convidou ignora a chave: vira pedido normal, como antes.
 const INV_RE = /^[A-Z2-9]{16}$/;
-function myInvKey() {
-  let k = load('invkey', null);
-  if (!INV_RE.test(k || '')) { k = randomCode(16); save('invkey', k); }
-  return k;
+// v60: cada link tem prazo, limite de usos e a lista de quem entrou. Um link vale por vez; "Trocar o link" encerra o anterior. Vencido,
+// esgotado ou encerrado, ele vira pedido de amizade normal. O link que já existia antes da v60 continua por mais 7 dias.
+const DIA = 86400000;
+let convites = load('convites', null);
+const novoConvite = (o = {}) => ({ k: randomCode(16), at: Date.now(), exp: Date.now() + 7 * DIA, max: 10, ap: 0, h: 0, r: 0, us: [], ...o });
+const conviteVale = i => !i.off && (!i.exp || Date.now() < i.exp) && (!i.max || i.us.length < i.max);
+const salvaConvites = () => { convites = convites.slice(-20); save('convites', convites); };
+function listaConvites() {
+  if (!Array.isArray(convites)) { const k = load('invkey', null); convites = INV_RE.test(k || '') ? [novoConvite({ k, max: 0 })] : []; salvaConvites(); }
+  return convites;
+}
+function conviteAtual() {
+  const l = listaConvites(); let i = l[l.length - 1];
+  if (!i || !conviteVale(i)) { i = novoConvite(i ? { ap: i.ap, h: i.h, r: i.r } : {}); l.push(i); salvaConvites(); i = convites[convites.length - 1]; }
+  return i;
+}
+const myInvKey = () => conviteAtual().k;
+const conviteDe = k => (typeof k === 'string' && INV_RE.test(k) && listaConvites().find(i => i.k === k && conviteVale(i))) || null;
+const histDesde = load('histDesde', {}); // quem entrou por link: só mando as mensagens dos canais a partir desta hora
+function marcaConvite(k, code, name) { // entrou (sozinho ou aprovado)
+  const i = listaConvites().find(x => x.k === k); if (!i) return;
+  if (!i.us.some(u => u.c === code)) i.us.push({ c: code, n: cleanName(name), t: Date.now() });
+  salvaConvites();
+  if (!i.h) { histDesde[code] = Date.now(); save('histDesde', histDesde); }
 }
 // chave do link que EU abri, pra mandar a quem me convidou (só enquanto ainda não somos amigos)
 function invKeyFor(code) { if (isFriend(code) && online.get(code)?.theyAdded) return ''; const k = load('invpend', {})[code]; return INV_RE.test(k || '') ? k : ''; }
@@ -1913,20 +1922,43 @@ async function openInvite() {
   const box = $('invBody'); box.innerHTML = '';
   $('invTitle').textContent = `Convide amigos para ${channels.server?.name || 'o servidor'}`;
   if (siteUrl) {
-    // com relay configurado, o link leva junto (assim conecta até quem usa VPN ou 4G)
-    const link = `${siteUrl}?convite=${profile.code}&k=${myInvKey()}` + (relayCfg ? '#relay=' + relayToLink(relayCfg) : ''); // v53: &k = entra direto
+    const inv = conviteAtual();
+    const link = `${siteUrl}?convite=${profile.code}&k=${inv.k}` + (relayCfg && inv.r ? '#relay=' + relayToLink(relayCfg) : ''); // v53: &k = entra direto; v60: o relay só vai se você marcar
     const text = `Entra no ${channels.server?.name || 'servidor'} no CROCOLISO!\n` +
       `Pelo navegador: ${link}\nOu instale o programa: ${siteUrl}concorde-setup.exe e me adicione: @${profile.user}`;
     box.append(el('div', 'lbl', 'Envie um link de convite para um amigo'));
     const row = el('div', 'invRow'); const inp = document.createElement('input'); inp.value = link; inp.readOnly = true;
     const b = el('button', 'primary', 'Copiar'); b.onclick = () => { copy(link); b.textContent = 'Copiado'; b.classList.replace('primary', 'green'); };
     row.append(inp, b); box.appendChild(row);
-    box.appendChild(el('div', 'tip', 'Quem abrir o link entra direto no servidor, sem você precisar aceitar: no programa, se tiver instalado, ou no navegador. Precisa do seu CROCOLISO aberto: se estiver fechado, a pessoa entra quando você abrir. O link não expira; só passe pra quem você quer no servidor.'));
+    box.appendChild(el('div', 'tip', (inv.ap ? 'Quem abrir o link manda um pedido, e só entra se você aceitar.' : 'Quem abrir o link entra direto no servidor, sem você precisar aceitar.') +
+      ' Precisa do seu CROCOLISO aberto: se estiver fechado, a pessoa entra quando você abrir. ' +
+      (inv.exp ? 'Vale até ' + new Date(inv.exp).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' }) : 'Não tem prazo') +
+      (inv.max ? `, ${inv.us.length} de ${inv.max} usos.` : ', sem limite de usos.') + ' Depois disso vira pedido de amizade normal.'));
+    // v60: regras deste link
+    const muda = f => { f(inv); salvaConvites(); openInvite(); };
+    const cfg = el('div', 'invCfg'), escolha = (rot, ops, val, fn) => {
+      const l = el('label', '', rot), s = document.createElement('select');
+      for (const [v, n] of ops) { const o = el('option', '', n); o.value = v; s.appendChild(o); }
+      s.value = String(val); s.onchange = () => fn(Number(s.value)); l.appendChild(s); cfg.appendChild(l);
+    };
+    const dias = !inv.exp ? 0 : [1, 7, 30].find(d => Math.abs(inv.exp - inv.at - d * DIA) < 60000) ?? 7;
+    escolha('Vale por', [[1, '1 dia'], [7, '7 dias'], [30, '30 dias'], [0, 'Sem prazo']], dias, v => muda(i => { i.at = Date.now(); i.exp = v ? i.at + v * DIA : 0; }));
+    escolha('Quantas pessoas', [[1, '1'], [5, '5'], [10, '10'], [25, '25'], [0, 'Sem limite']], inv.max, v => muda(i => { i.max = v; }));
+    box.appendChild(cfg);
+    const chave = (txt, k) => { const l = el('label', 'invTog'), c = document.createElement('input'); c.type = 'checkbox'; c.checked = !!inv[k]; c.dataset.k = k; c.onchange = () => muda(i => { i[k] = c.checked ? 1 : 0; }); l.append(c, el('span', '', txt)); box.appendChild(l); };
+    chave('Eu aprovo cada pessoa antes de entrar', 'ap');
+    chave('Mandar também as mensagens antigas dos canais (desligado, meu CROCOLISO só manda as de depois que a pessoa entrar)', 'h');
+    if (relayCfg) chave('Levar o relay no link, pra quem usa VPN ou 4G conseguir conectar (a senha do relay vai junto: quem tiver o link vê)', 'r');
     const all = el('button', '', '📋 Copiar convite completo (link + programa)'); all.onclick = () => copy(text); all.style.marginTop = '12px';
     // v53: link vazou? sorteia outra chave e os links antigos param de entrar direto
     const rot = el('button', '', '🔄 Trocar o link (o antigo para de entrar direto)'); rot.style.marginTop = '8px';
-    rot.onclick = () => { if (!confirm('Trocar o link? Quem abrir o link antigo vai mandar um pedido de amizade normal, que você precisa aceitar.')) return; save('invkey', randomCode(16)); openInvite(); toast('Link trocado. Mande o novo pra quem você quer no servidor.'); };
+    rot.onclick = () => { if (!confirm('Trocar o link? Quem abrir o link antigo vai mandar um pedido de amizade normal, que você precisa aceitar.')) return; for (const i of convites) i.off = 1; convites.push(novoConvite({ max: inv.max, exp: dias ? Date.now() + dias * DIA : 0, ap: inv.ap, h: inv.h, r: inv.r })); salvaConvites(); openInvite(); toast('Link trocado. Mande o novo pra quem você quer no servidor.'); };
     box.append(all, rot);
+    const quem = convites.flatMap(i => i.us.map(u => ({ ...u, atual: i === inv }))).sort((x, y) => y.t - x.t).slice(0, 30);
+    if (quem.length) {
+      box.appendChild(el('div', 'lbl', 'Quem entrou pelos seus links')).style.marginTop = '14px';
+      for (const u of quem) box.appendChild(el('div', 'tip', `${u.n || nameOfCode(u.c)} · ${new Date(u.t).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' })}${u.atual ? '' : ' · link anterior'}`));
+    }
   } else {
     box.append(el('div', 'lbl', 'Mande isto pro seu amigo'));
     const row = el('div', 'invRow'); const inp = document.createElement('input'); inp.value = '@' + profile.user; inp.readOnly = true;
@@ -1992,7 +2024,7 @@ function changeUser() {
 // conferir o horário das ações de moderação (S2). Versões antigas ignoram os dois.
 const fhelloMsg = (code, conn) => ({ t: 'fhello', name: profile.name, user: profile.user, friend: isFriend(code), fc: 1, now: Date.now(),
   ...(invKeyFor(code) ? { ik: invKeyFor(code) } : {}), // v53: abri o link de convite dele: a chave faz ele aceitar sozinho
-  ...(myPub ? { pub: myPub, n: conn ? (conn._idn || (conn._idn = b64(crypto.getRandomValues(new Uint8Array(16))))) : undefined } : {}) });
+  ...(myPub ? { pub: myPub, n: conn ? (conn._idn || (conn._idn = idNonce())) : undefined } : {}) });
 
 // ---------- v42: identidade assinada (Etapa 4 da auditoria) ----------
 // Cada conta tem um par de chaves (ECDSA P-256). A pública vai no "oi" (fhello) e o amigo guarda ("pina") na primeira vez.
@@ -2026,6 +2058,58 @@ async function verifyText(pub, sig, t) {
     if (!k) { k = await crypto.subtle.importKey('raw', unb64(pub), ECDSA, false, ['verify']); pubKeys.set(pub, k); }
     return await crypto.subtle.verify(ESIG, k, unb64(sig), new TextEncoder().encode(t));
   } catch { return false; }
+}
+// v60: a prova de identidade cobre também a impressão digital da conexão (DTLS) dos dois lados: só vale na conexão em que foi feita.
+// O número de quem confere começa com "v2."; quem é v60 só assina o formato novo quando vê essa marca, e quem é mais antigo assina o de
+// antes. Como o número faz parte do texto assinado, ninguém no caminho troca um formato pelo outro.
+const ID2 = 'v2.';
+const idNonce = () => ID2 + b64(crypto.getRandomValues(new Uint8Array(16)));
+const fpDe = d => [...new Set([...String(d?.sdp || '').matchAll(/^a=fingerprint:\s*(\S+)\s+([0-9A-Fa-f:]+)/gm)].map(x => (x[1] + ' ' + x[2]).toUpperCase()))].sort().join(',');
+const id2Text = (tipo, n, de, para, fpA, fpB, u) => `${tipo}2|${n}|${de}|${para}|${fpA}|${fpB}|${u}`;
+// um certificado só pra todas as conexões desta abertura: assim a impressão conferida na conexão de dados vale pra voz e pra tela
+async function certUnico() {
+  try {
+    const c = await Promise.race([RTCPeerConnection.generateCertificate({ name: 'ECDSA', namedCurve: 'P-256', expires: 300 * 86400000 }), new Promise(r => setTimeout(r, 5000))]);
+    if (c) ICE.certificates = [c]; else logErr('certificado', 'demorou: abrindo sem ele'); // não segura a abertura do app
+  } catch (e) { logErr('certificado', e); }
+}
+async function provaId(tipo, conn, n, para) {
+  if (!n.startsWith(ID2)) return { s: await signText(`${tipo}|${n}|${profile.code}|${para}`) }; // quem confere é v59 ou anterior
+  const pc = conn.peerConnection, u = ICE.certificates ? 1 : 0;
+  return { u, s: await signText(id2Text(tipo, n, profile.code, para, fpDe(pc?.localDescription), fpDe(pc?.remoteDescription), u)) };
+}
+async function confereId(tipo, conn, n, de, m, pub) {
+  const pc = conn.peerConnection, u = m.u ? 1 : 0, rem = fpDe(pc?.remoteDescription);
+  if (rem && await verifyText(pub, m.s, id2Text(tipo, n, de, profile.code, rem, fpDe(pc?.localDescription), u))) { if (u) conn._fpr = rem; return true; }
+  return verifyText(pub, m.s, `${tipo}|${n}|${de}|${profile.code}`); // v59 ou anterior
+}
+// a voz/tela está ligada no mesmo aparelho que provou a identidade? Sem prova nova dessa pessoa (versão antiga ou sem chave): como antes
+function midiaFpOk(pid, desc) {
+  const fps = connsOf(peer).filter(c => c.peer === pid && c.type === 'data' && c.open && c._fpr).map(c => c._fpr);
+  return !fps.length || fps.includes(fpDe(desc));
+}
+const fpRuim = new Map(); // pessoa -> desde quando a voz/tela não bate
+function vigiaMidia(call) { // ligação que EU fiz: confere assim que a resposta chega, antes de a mídia começar a sair
+  const pc = call?.peerConnection; if (!pc) return call;
+  pc.addEventListener('signalingstatechange', () => {
+    if (pc.signalingState !== 'stable' || !pc.remoteDescription) return;
+    if (midiaFpOk(call.peer, pc.remoteDescription)) { fpRuim.delete(call.peer); return; }
+    // pode ser só a pessoa que acabou de reabrir o app (a prova nova está chegando): fecha, e o app liga de novo sozinho
+    const t0 = fpRuim.get(call.peer) || Date.now(); fpRuim.set(call.peer, t0);
+    reg('conexão', regPessoa(call.peer) + ': voz/tela não bate com a identidade conferida, fechada');
+    if (Date.now() - t0 > 12000) idWarn(codeOf(call.peer), `⚠️ A conexão de voz com ${friendName(codeOf(call.peer))} não bate com a identidade. Nada foi enviado.`);
+    try { call.close(); } catch {}
+  });
+  return call;
+}
+// v60: número de segurança: igual nos dois PCs só se as duas chaves forem as verdadeiras. Dá pra conferir por telefone ou pessoalmente
+const idConf = load('idconf', {}); // código -> chave que eu já conferi
+async function numSeguranca(code) {
+  const pin = pinOf(code); if (!pin || !myPub) return null;
+  const t = [profile.code + '|' + myPub, code + '|' + pin.p].sort().join('|');
+  const h = new Uint8Array(await crypto.subtle.digest('SHA-512', new TextEncoder().encode('crocoliso-num|' + t))), g = [];
+  for (let i = 0; i < 6; i++) { let v = 0; for (let j = 0; j < 5; j++) v = v * 256 + h[i * 5 + j]; g.push(String(v % 100000).padStart(5, '0')); }
+  return g.join(' ');
 }
 const pinOf = code => (code === OWNER && OWNER_PUB) ? { p: OWNER_PUB, t: OWNER_SINCE } : pins[code];
 // JSON com as chaves em ordem (o mesmo texto dos dois lados), sem a assinatura
@@ -2096,7 +2180,7 @@ async function friendInNow(code, conn, m) {
   if (!m || typeof m !== 'object' || conn._idBad) return;
   if (m.t === 'fhello') {
     if (typeof m.pub === 'string' && m.pub.length < 200 && typeof m.n === 'string' && m.n.length < 64) {
-      if (conn.open) conn.send({ t: 'idproof', s: await signText(`concorde-id|${m.n}|${profile.code}|${code}`) });
+      if (conn.open) { const p = await provaId('concorde-id', conn, m.n, code); if (conn.open) conn.send({ t: 'idproof', ...p }); }
       const pin = pinOf(code);
       if (pin && pin.p !== m.pub) return keyChanged(code, conn, m.pub, cleanName(m.name));
       conn._theirPub = m.pub;
@@ -2113,7 +2197,7 @@ async function friendInNow(code, conn, m) {
   }
   if (m.t === 'idproof') {
     if (!conn._theirPub || !conn._idn || conn._idOk || typeof m.s !== 'string') return;
-    if (!(await verifyText(conn._theirPub, m.s, `concorde-id|${conn._idn}|${code}|${profile.code}`))) {
+    if (!(await confereId('concorde-id', conn, conn._idn, code, m, conn._theirPub))) {
       conn._idBad = true; return idWarn(code, `⚠️ Alguém tentou se passar por ${friendName(code)} e foi bloqueado.`);
     }
     if (!pinOf(code)) { pins[code] = { p: conn._theirPub, t: Date.now() }; save('idpins', pins); }
@@ -2173,7 +2257,7 @@ setInterval(() => sweepConns(false), 5000);
 function dropDial(id) { for (const c of connsOf(peer)) if (c.peer === id && !connUp(c)) { try { c.close(); } catch {} } }
 // peer.connect / peer.call que não derrubam o resto quando o navegador recusa
 function dial(id, opts) { try { return peer.connect(id, opts); } catch (e) { pcFull(e); return null; } }
-function ring(id, stream, opts) { if (!callIdOk(id)) return null; /* v59: não envia mídia sem identidade confirmada */ try { return peer.call(id, stream, opts); } catch (e) { pcFull(e); return null; } }
+function ring(id, stream, opts) { if (!callIdOk(id)) return null; /* v59: não envia mídia sem identidade confirmada */ try { return vigiaMidia(peer.call(id, stream, opts)); } catch (e) { pcFull(e); return null; } }
 let healing = false;
 function pcFull(e) {
   if (!/so many/i.test(String(e?.message || e))) return;
@@ -2230,7 +2314,7 @@ function startPeer() {
     if (!room) { call.close(); return; }
     // v37: voz e tela só com quem já está na call (conexão de dados aceita). Antes, qualquer um que soubesse o
     // código ligava e recebia o microfone. A ligação pode chegar um pouco antes da conexão de dados: espera até 8 s.
-    const idok = () => callIdOk(call.peer); // v59: não responde mídia sem identidade confirmada
+    const idok = () => callIdOk(call.peer) && midiaFpOk(call.peer, call.options?._payload?.sdp); // v60: e a ligação é do aparelho que provou. v59: não responde mídia sem identidade confirmada
     if (!members.get(call.peer)?.data || !idok()) {
       const t0 = Date.now();
       const iv = setInterval(() => {
@@ -2431,9 +2515,10 @@ function onFriendData(code, conn, m) {
       // v52 (C6): antes, por 3 dias depois de recuperar ou importar a conta, QUALQUER pessoa que mandasse pedido virava amiga
       // sozinha (o código não conferia se ela já era amiga) e recebia o histórico e as cópias com senha. Agora é sempre um
       // pedido normal, com o cartão da v51: quem era amigo e ficou de fora da cópia volta com um clique em Aceitar.
-      requests.set(code, { conn, name, user });
+      const inv = conviteDe(m.ik); // v60: prazo, limite de usos e "eu aprovo antes"
+      requests.set(code, { conn, name, user, inv: inv?.k });
       // v53: veio pelo meu link de convite, com a chave que está valendo: entra direto (sem cartão e sem clique)
-      if (typeof m.ik === 'string' && m.ik === myInvKey()) { addFriend(code, name, user); toast(`👋 ${name || code} entrou pelo seu link de convite`, 5000); }
+      if (inv && !inv.ap) { addFriend(code, name, user); toast(`👋 ${name || code} entrou pelo seu link de convite`, 5000); }
       else reqArrived(code); // v51: cartão no canto, som e aviso do Windows (antes era só um aviso de 3 s no meio da tela)
     }
     renderFriends(); renderRooms();
@@ -2497,6 +2582,8 @@ function addFriend(code, name, user) {
   const req = requests.get(code);
   friends.push({ code, name: name || req?.name || code, user: user || req?.user || '' });
   save('friends', friends);
+  if (code in histDesde) { delete histDesde[code]; save('histDesde', histDesde); }
+  if (req?.inv) marcaConvite(req.inv, code, name || req.name); // v60: antes do primeiro sync
   if (req) {
     requests.delete(code);
     online.set(code, { conn: req.conn, name: req.name, user: req.user, theyAdded: true, lastSeen: Date.now(), room: null });
@@ -2556,12 +2643,12 @@ function declineReq(code) {
 }
 // v54: pergunta num cartão do canto (o mesmo lugar dos pedidos de amizade), sem parar o app
 const askCards = new Map();
-function askCard(id, { titulo, texto, sim, nao, perigo, aoSim }) {
+function askCard(id, { titulo, texto, sim, nao, perigo, aoSim, aoNao }) {
   const card = el('div', 'rq'); card.dataset.ask = id;
   const top = el('div', 'rqTop'), info = el('div', 'info'); info.append(el('div', 't', titulo), el('div', 'u', texto)); top.appendChild(info);
   const fim = () => { askCards.delete(id); renderReqPop(); };
   const s = el('button', perigo ? '' : 'green', sim); s.onclick = () => { fim(); aoSim(); };
-  const nn = el('button', perigo ? 'primary' : '', nao); nn.onclick = fim;
+  const nn = el('button', perigo ? 'primary' : '', nao); nn.onclick = () => { fim(); aoNao?.(); };
   const bt = el('div', 'rqBt'); bt.append(s, nn); card.append(top, bt);
   askCards.set(id, card); renderReqPop();
 }
@@ -2586,7 +2673,7 @@ function renderReqPop() {
     const card = el('div', 'rq'); card.dataset.code = code;
     const top = el('div', 'rqTop'), info = el('div', 'info'), t = el('div', 't');
     t.append(el('b', '', name), ' quer ser seu amigo');
-    info.append(t, el('div', 'u', r.user ? '@' + r.user : 'código ' + code));
+    info.append(t, el('div', 'u', (r.user ? '@' + r.user : 'código ' + code) + (r.inv ? ' · abriu o seu link de convite' : '')));
     const x = el('button', 'ib', '✕'); x.title = 'Fechar (o pedido continua em Amigos › Pendente)';
     x.onclick = () => { reqPopShow.delete(code); renderReqPop(); };
     top.append(avatar(name, undefined, code), info, x);
@@ -3575,6 +3662,19 @@ function openProfile(code) {
     else if (!isFriend(code)) { const a = el('button', 'primary', '➕ Adicionar'); a.onclick = () => { closeProfile(); addFriend(code, name, u); }; acts.appendChild(a); }
   }
   body.appendChild(acts);
+  if (!self && isFriend(code) && pinOf(code) && myPub) { // v60
+    const conferido = () => idConf[code] === pinOf(code).p;
+    const b = el('button', 'pcFull', conferido() ? '✅ Identidade conferida' : '🔐 Conferir identidade');
+    b.onclick = async () => {
+      const n = await numSeguranca(code); if (!n) return;
+      const box = el('div', 'pcSeg'), num = el('div', 'pcSegN', n);
+      const ok = el('button', conferido() ? '' : 'green', conferido() ? 'Desmarcar' : 'É igual, conferi');
+      ok.onclick = () => { if (conferido()) delete idConf[code]; else idConf[code] = pinOf(code).p; save('idconf', idConf); openProfile(code); };
+      box.append(el('div', 'pcLbl', 'Número de segurança'), num, el('div', 'tip', `Peça pra ${name} abrir o seu perfil, clicar em "Conferir identidade" e ler o número por telefone ou pessoalmente (não por aqui). Se for igual, é ele mesmo e ninguém está no meio. Se for diferente, não confie na conversa.`), ok);
+      b.replaceWith(box);
+    };
+    body.appendChild(b);
+  }
   const full = el('button', 'pcFull', 'Ver perfil completo'); full.onclick = () => openFullProfile(code);
   body.appendChild(full);
   $('profWrap').hidden = false;
@@ -4351,10 +4451,11 @@ function gossip(msg, exceptCode) {
 }
 // canais públicos pra todo amigo; a conversa privada só com a própria pessoa
 function syncMsg(code) {
-  const recent = Object.entries(msgs).filter(([ch]) => !isDm(ch)).flatMap(([, l]) => l).sort((a, b) => a.ts - b.ts).slice(-MAX_MSGS);
+  const desde = (code && histDesde[code]) || 0; // v60: entrou por link sem "mensagens antigas"
+  const recent = Object.entries(msgs).filter(([ch]) => !isDm(ch)).flatMap(([, l]) => l).filter(x => x.ts >= desde).sort((a, b) => a.ts - b.ts).slice(-MAX_MSGS);
   const dm = code ? (msgs[dmId(code)] || []).slice(-150) : [];
   // ações (reações, apagadas, editadas, fixadas): as públicas mais recentes + as da DM com essa pessoa
-  const acts = Object.values(ops).filter(o => !isDm(o.ch) || (code && o.ch === dmId(code))).sort((a, b) => b.upd - a.upd).slice(0, 1500);
+  const acts = Object.values(ops).filter(o => isDm(o.ch) ? (code && o.ch === dmId(code)) : o.upd >= desde).sort((a, b) => b.upd - a.upd).slice(0, 1500);
   return { t: 'sync', channels: Object.values(channels), msgs: [...recent, ...dm], ops: acts };
 }
 async function onSync(m, code, conn) {
@@ -4883,9 +4984,22 @@ function getPreview(url) {
   return previews.get(url);
 }
 const keepBottom = h => { const b = $('msgs'); if (b.scrollHeight - b.scrollTop - b.clientHeight < h + 160) b.scrollTop = b.scrollHeight; };
-function embedFor(txt) {
+// v60: endereço de dentro da rede de casa (roteador, outro PC): link de mensagem não faz o app abrir isso sozinho
+function hostInterno(url) {
+  let h; try { h = new URL(url).hostname.toLowerCase().replace(/\.$/, ''); } catch { return true; }
+  if (h[0] === '[' || !h.includes('.') || /\.(local|localhost|lan|home|internal|arpa)$/.test(h)) return true;
+  const m = h.match(/^(\d+)\.(\d+)\.\d+\.\d+$/); if (!m) return false;
+  const a = +m[1], b = +m[2];
+  return a === 0 || a === 10 || a === 127 || a >= 224 || (a === 169 && b === 254) || (a === 172 && b >= 16 && b <= 31) || (a === 192 && b === 168) || (a === 100 && b >= 64 && b <= 127);
+}
+function embedFor(txt, clicou) {
   const url = ((txt || '').match(/https?:\/\/[^\s<>"]+/) || [])[0]?.replace(/[).,!?:;]+$/, '');
-  if (!url) return null;
+  if (!url || hostInterno(url)) return null;
+  if (settings.hideIp && !clicou) { // v60: abrir a prévia mostra o meu IP pro site
+    const b = el('button', 'embVer', '🔗 Mostrar a prévia (o site vai ver o seu IP)');
+    b.onclick = () => { const e = embedFor(txt, true); if (e) b.replaceWith(e); else b.remove(); };
+    return b;
+  }
   const box = el('div', 'embed');
   const yt = ytId(url);
   if (/\.(png|jpe?g|gif|webp)(\?\S*)?$/i.test(url) && !yt) {
@@ -4922,7 +5036,7 @@ function embedFor(txt) {
     if (p.title) title.textContent = p.title; else if (!yt) title.remove();
     if (p.desc) desc.textContent = p.desc; else desc.remove();
     if (p.color && /^#[0-9a-f]{3,8}$/i.test(p.color) && !yt) box.style.borderLeftColor = p.color;
-    if (p.image && !yt && /^https:\/\//.test(p.image)) {
+    if (p.image && !yt && /^https:\/\//.test(p.image) && !hostInterno(p.image)) {
       const img = document.createElement('img'); img.className = 'embImg'; img.src = p.image; img.alt = '';
       img.onerror = () => img.remove(); img.onload = () => keepBottom(img.height);
       box.appendChild(img);
@@ -5592,7 +5706,7 @@ function holdCall(conn) {
     if (!callTrust(code)) return;
     clearInterval(iv); conn._held = false;
     setupCallData(conn);
-    for (const d of early) onCallData(conn.peer, d); // o "oi" que chegou enquanto esperava
+    for (const d of early) onCallData(conn.peer, d, conn); // o "oi" que chegou enquanto esperava
   }, 400);
 }
 function setupCallData(conn) {
@@ -5603,7 +5717,7 @@ function setupCallData(conn) {
   if (!m.data || conn.open || iceBad(m.data)) m.data = conn;
   const onOpen = () => {
     conn._abriu = Date.now(); // v54: ver dedupeCallData
-    { const _cc = codeOf(conn.peer); if (pinOf(_cc) && !callIdOk(conn.peer)) { conn._callN = b64(crypto.getRandomValues(new Uint8Array(16))); conn.send({ t: 'callchal', n: conn._callN }); } } // v59: pede a prova de identidade pela call
+    { const _cc = codeOf(conn.peer); if (pinOf(_cc)) { conn._callN = idNonce(); conn.send({ t: 'callchal', n: conn._callN }); } } // v59: pede a prova de identidade pela call. v60: sempre, em cada conexão (uma velha ainda aberta fazia a nova ficar sem prova)
     if (members.get(conn.peer) === m && m.data !== conn && iceBad(m.data)) m.data = conn; // v46 (N2)
     conn.send({ t: 'hello', name: profile.name, user: profile.user, muted: micMuted, since: room?.since });
     // qualquer membro apresenta os outros: dá pra entrar pela call mesmo se quem criou saiu
@@ -5614,7 +5728,7 @@ function setupCallData(conn) {
     setTimeout(() => dedupeCallData(conn.peer), 3000);
   };
   if (conn.open) onOpen(); else conn.on('open', onOpen); // a conexão segurada (holdCall) pode já estar aberta
-  conn.on('data', msg => onCallData(conn.peer, msg));
+  conn.on('data', msg => onCallData(conn.peer, msg, conn));
   watchIce(conn); // v46 (N2)
   // se chegou uma conexão repetida, fechar a antiga não pode tirar a pessoa da call
   conn.on('close', () => {
@@ -5648,7 +5762,7 @@ function dedupeCallData(pid) {
   for (const c of list.slice(1)) { try { c.close(); } catch {} }
 }
 
-function onCallData(id, msg) {
+function onCallData(id, msg, conn) {
   const m = members.get(id); if (!m || !msg) return;
   m.lastSeen = Date.now();
   if (msg.t === 'hello') {
@@ -5663,11 +5777,12 @@ function onCallData(id, msg) {
     renderMembers(); relabel(id);
   } else if (msg.t === 'callchal') {
     // v59: me pediram prova de identidade pra receber minha mídia nesta call
-    if (typeof msg.n === 'string' && msg.n.length <= 88) signText(`concorde-call|${msg.n}|${profile.code}|${codeOf(id)}`).then(s => { if (m.data?.open) m.data.send({ t: 'callproof', s }); }).catch(() => {});
+    if (typeof msg.n === 'string' && msg.n.length <= 88) { const c = conn || m.data; if (c) provaId('concorde-call', c, msg.n, codeOf(id)).then(p => { if (c.open) c.send({ t: 'callproof', ...p }); }).catch(() => {}); } // v60: responde pela conexão que perguntou
   } else if (msg.t === 'callproof') {
     // v59: a prova que pedi chegou: confere contra a chave fixada e libera a mídia NESTA conexão
-    const cc = codeOf(id), pin = pinOf(cc), d = m.data, cn = d && d._callN;
-    if (pin && d && cn && typeof msg.s === 'string') verifyText(pin.p, msg.s, `concorde-call|${cn}|${cc}|${profile.code}`).then(ok => { if (ok) d._callIdOk = true; }).catch(() => {});
+    const cc = codeOf(id), pin = pinOf(cc);
+    if (pin && typeof msg.s === 'string') for (const d of new Set([conn, m.data])) // a v59 pode responder por outra conexão da mesma call
+      if (d?._callN && !d._callIdOk) confereId('concorde-call', d, d._callN, cc, msg, pin.p).then(ok => { if (ok) d._callIdOk = true; }).catch(() => {});
   } else if (msg.t === 'peers' && Array.isArray(msg.list)) {
     // quem já está na call me apresentou os outros: posso confiar neles pra essa call
     const list = msg.list.slice(0, 25).filter(x => codeOf(x));
@@ -5777,11 +5892,18 @@ function setAudioBitrate(call, kbps) {
     }
   } catch {}
 }
+// v60: ligação de voz minha que ninguém respondeu. Quem sai da call e volta logo perde a que eu fiz enquanto ele estava fora; ela parecia viva,
+// eu recusava a dele por causa dela, e a voz levava uns 20 s pra voltar
+const semResposta = c => c?._by === myId() && c.peerConnection?.signalingState === 'have-local-offer';
 function attachAudio(call, mine) {
   const m = getMember(call.peer);
-  call._by = mine ? myId() : call.peer; // quem ligou
+  call._by = mine ? myId() : call.peer; call._em = Date.now(); // quem ligou, e quando
   const old = m.audio;
-  if (old && old !== call && callAlive(old)) {
+  if (mine) setTimeout(() => { // v60: sem resposta com a pessoa na call: liga de novo (um lado antes do outro, pra não se cruzarem)
+    if (m.audio !== call || !semResposta(call) || !m.data?.open) return;
+    try { call.close(); } catch {} if (m.audio === call) m.audio = null; recallAudio(m);
+  }, myId() < m.id ? 3000 : 7000);
+  if (old && old !== call && callAlive(old) && !(semResposta(old) && Date.now() - old._em > 1500)) {
     // duas ligações de voz com a mesma pessoa (os dois ligaram juntos): os dois lados ficam com a de quem tem o id menor
     if (old._by < call._by) { try { call.close(); } catch {} return; }
     setTimeout(() => { try { old.close(); } catch {} }, 1500);
@@ -6068,7 +6190,6 @@ $('btnReconnect').onclick = () => { toast('Reconectando...'); setTimeout(restart
 const relayHost = c => c.u[0].replace(/^turns?:/, '').replace(/\?.*$/, '');
 function relayStatus() {
   if (relayCfg) return `✅ Ligado: ${relayHost(relayCfg)}` + (relayCfg.by === OWNER ? ' (do líder do servidor, vale pra todos)' : ' (só neste aparelho)');
-  if (turnSite.length) return '✅ Ligado pelo site do CROCOLISO';
   return '⚪ Desligado: quem usa VPN, 4G ou internet que bloqueia pode não conseguir conectar';
 }
 // testa de verdade: pede um endereço ao relay (com usuário e senha errados ele recusa na hora)
@@ -6346,14 +6467,22 @@ $('notifNo').onclick = () => { $('notifBar').hidden = true; settings.notifNo = D
 $('sNotif').onchange = () => { if ($('sNotif').checked) notifEnable(); else { settings.notif = false; save('settings', settings); } };
 setTimeout(function ask() { if (!profile) return setTimeout(ask, 10000); notifAsk(); }, 8000);
 // v44 (M7): "esconder meu IP" = só relay. Vale pras conexões novas; "Reconectar tudo" aplica nas que já existem.
+// v60: com a opção ligada e sem relay, NÃO volta pra ligação direta (mostrava o IP sem avisar): fica sem conectar e pergunta o que fazer
 function applyHideIp() {
-  const on = !!settings.hideIp && turnOn;
-  if (on) ICE.iceTransportPolicy = 'relay'; else delete ICE.iceTransportPolicy;
-  return on;
+  if (settings.hideIp) ICE.iceTransportPolicy = 'relay'; else delete ICE.iceTransportPolicy;
+  if (settings.hideIp && !turnOn) { if (profile) avisaSemRelay(); }
+  else if (askCards.delete('sem-relay')) renderReqPop();
+  return !!settings.hideIp && turnOn;
+}
+function avisaSemRelay() {
+  if (askCards.has('sem-relay')) return;
+  askCard('sem-relay', { titulo: '🛡️ Seu IP está escondido, mas não tem relay', texto: 'Sem relay não dá pra conectar sem mostrar o IP. Por isso o CROCOLISO não está conectando com ninguém.',
+    sim: 'Configurar relay', nao: 'Mostrar meu IP e conectar', aoSim: () => { openRelay(); setTimeout(() => { if (settings.hideIp && !turnOn) avisaSemRelay(); }, 60000); },
+    aoNao: () => { settings.hideIp = false; save('settings', settings); $('sHideIp').checked = false; applyHideIp(); $('btnReconnect').click(); } });
 }
 $('sHideIp').onchange = () => {
+  if ($('sHideIp').checked && !turnOn) { $('sHideIp').checked = false; return toast('Configure um relay primeiro (logo acima). Sem relay, o IP não tem como ficar escondido.', 6000); }
   settings.hideIp = $('sHideIp').checked; save('settings', settings);
-  if (settings.hideIp && !turnOn) toast('Configure um relay primeiro (logo acima). Sem relay, o IP não tem como ficar escondido.', 6000);
   if (applyHideIp()) { toast('🛡️ IP escondido: reconectando tudo pelo relay...'); $('btnReconnect').click(); }
   else if (!settings.hideIp) toast('IP visível de novo para os amigos (ligação direta, mais rápida).');
 };
@@ -6978,7 +7107,7 @@ function setWatch(id, on) {
 function sendLivePreview(onlyId) {
   if (!screen || screenKind !== 'screen' || !settings.livePreview) return;
   // v54: primeiro vê se tem pra quem mandar (antes a foto era tirada e comprimida de 10 em 10 s mesmo com todo mundo já assistindo)
-  const dentro = [...members.values()].filter(m => m.data?.open && !m.watching && (!onlyId || m.id === onlyId) && callIdOk(m.id)); // v59: a foto da tela também só vai com a identidade confirmada
+  const dentro = [...members.values()].filter(m => m.data?.open && !m.watching && (!onlyId || m.id === onlyId) && callIdOk(m.id) && midiaFpOk(m.id, m.data.peerConnection?.remoteDescription)); // v59: a foto da tela também só vai com a identidade confirmada
   const fora = !onlyId && settings.prevOut ? [...online.values()].filter(o => o.theyAdded && o.conn.open) : [];
   if (!dentro.length && !fora.length) return;
   const v = document.querySelector('.screen[data-sid="me"] video'); if (!v || !v.videoWidth) return;
